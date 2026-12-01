@@ -11,10 +11,10 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="vendor/leaflet.css">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="companions.css">
 <script src="vendor/leaflet.js"></script>
 </head>
 <body>
-<a class="skip-link" href="#app">跳至主要內容</a>
 <!-- 原創圖示：24px格、2px線、只用0°／45°／90° -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-route" viewBox="0 0 24 24"><path d="M2 12h20"/><rect x="4" y="9" width="6" height="6"/><rect x="14" y="9" width="6" height="6"/></symbol>
@@ -45,35 +45,29 @@
 
 <header class="appbar"><div class="appbar-in">
   <a class="brand" href="#/start"><span class="brand-mark"><svg class="icon"><use href="#i-home"/></svg></span>居住安心導航</a>
-  <span class="appbar-caption">讓每一步，都住得更安心<span>黑客松概念原型</span></span>
   <button class="appbar-btn" data-go="link" id="editBtn" hidden><svg class="icon"><use href="#i-edit"/></svg>修改資料</button>
 </div></header>
 
-<main id="app" tabindex="-1">
+<main id="app">
+  <section class="crew-dock" id="companionDock" aria-label="你的陪伴角色" hidden></section>
   <section class="screen" data-screen="start" id="scrStart">
     <div class="band start">
-      <div class="start-in" id="mainContent" tabindex="-1">
-        <div class="start-copy">
-          <div class="kicker"><span></span>你的生活，你的居住路線</div>
-          <h1>住得穩，<br>日子就有<span class="title-accent">方向。</span></h1>
-          <p class="lede">從今天的房租，到未來的家。<br>一起找到付得起、也適合你的下一站。</p>
-          <div class="start-actions"><button class="btn big" data-go="link">規劃我的居住路線<svg class="icon inv"><use href="#i-next"/></svg></button><button class="text-btn" data-act="examples">先看看示範人物 <span aria-hidden="true">↘</span></button></div>
-          <p class="start-privacy"><svg class="icon"><use href="#i-lock"/></svg>約1分鐘 · 免註冊 · 輸入資料僅在瀏覽器內計算</p>
-        </div>
-        <aside class="journey-preview" aria-label="居住路線示意：租得穩、存得下、安心成家">
-          <div class="preview-top"><span><svg class="icon"><use href="#i-route"/></svg>每個家的起點，都不一樣</span><span class="preview-label">路線示意</span></div>
-          <div class="city-scene" aria-hidden="true">
-            <svg viewBox="0 0 500 195" fill="none"><path d="M16 178H485" stroke="#b1c8cc"/><circle cx="382" cy="48" r="25" fill="#f1d88e"/><path d="M48 177V91h69v86M57 91V77h51v14" fill="#e5edf0" stroke="#8caab3" stroke-width="2"/><path d="M64 109h13v15H64zm28 0h13v15H92zm-28 32h13v15H64zm28 0h13v15H92z" fill="#a6c2cc"/><path d="M134 177V61h89v116M145 61V45h67v16" fill="#afcdd7" stroke="#537f91" stroke-width="2"/><path d="M151 79h17v21h-17zm33 0h17v21h-17zm-33 37h17v21h-17zm33 0h17v21h-17z" fill="#f7faf8"/><path d="M171 177v-24h16v24" fill="#537f91"/><path d="M237 177V126l57-47 57 47v51" fill="#faf9f2" stroke="#527e77" stroke-width="2"/><path d="m227 127 67-57 67 57" stroke="#355f58" stroke-width="7" stroke-linejoin="round"/><path d="M281 177v-33h26v33M252 130h17v18h-17zm67 0h17v18h-17z" fill="#90b5a2"/><path d="M407 177v-56M384 145h46" stroke="#527e77" stroke-width="3"/><path d="M406 81c-22 0-38 20-38 40s17 35 38 35 38-15 38-35-16-40-38-40Z" fill="#b6cdb5"/><path d="M406 177v-57m0 27-13-13m13 4 13-12" stroke="#527e77" stroke-width="2"/><path d="M41 177v-19m0 10-8-7m8 2 8-8" stroke="#527e77" stroke-width="2"/><path d="M454 177v-23m0 13-7-7m7 2 8-8" stroke="#527e77" stroke-width="2"/></svg>
-          </div>
-          <div class="preview-title"><span class="eyebrow">YOUR NEXT CHAPTER</span><h2>把成家的遠方，<br>變成走得到的下一站。</h2></div>
-          <ol class="preview-stops"><li class="current"><span>01</span><b>租得穩</b><small>找到安心預算</small></li><li><span>02</span><b>存得下</b><small>累積生活底氣</small></li><li><span>03</span><b>安心成家</b><small>按自己的步調</small></li></ol>
-          <div class="preview-bottom"><svg class="icon"><use href="#i-shield"/></svg>借多少才住得穩，從你的生活開始算。</div>
-        </aside>
+      <div class="start-in">
+        <div class="kicker">黑客松概念原型・居住×金融</div>
+        <h1>住得穩，<br>住得起。</h1>
+        <p class="lede">回答幾個問題，拿到你的居住路線：該租多少、每月存多少、何時買得起，還有通勤範圍內的物件。</p>
+        <ul class="gets">
+          <li><span class="gi"><svg class="icon"><use href="#i-route"/></svg></span><span><b>居住路線</b>從租屋到成家，現在在哪一站</span></li>
+          <li><span class="gi"><svg class="icon"><use href="#i-brake"/></svg></span><span><b>安心煞車</b>不是能借多少，是借多少才住得穩</span></li>
+          <li><span class="gi"><svg class="icon"><use href="#i-map"/></svg></span><span><b>找房地圖</b>通勤範圍內、付得起的物件</span></li>
+        </ul>
+        <button class="btn big" data-go="link">開始，約1分鐘<svg class="icon inv"><use href="#i-next"/></svg></button>
+        <p class="start-privacy"><svg class="icon"><use href="#i-lock"/></svg>所有資料只在你的手機裡計算，不會上傳。</p>
       </div>
     </div>
-    <div class="benefits"><div><span class="benefit-num">01 /</span><span class="gi"><svg class="icon"><use href="#i-route"/></svg></span><div><h2>看見你的路線</h2><p>房租、儲蓄、頭期款，一次理清。</p></div></div><div><span class="benefit-num">02 /</span><span class="gi"><svg class="icon"><use href="#i-brake"/></svg></span><div><h2>守住安心預算</h2><p>把生活留白，也算進負擔能力。</p></div></div><div><span class="benefit-num">03 /</span><span class="gi"><svg class="icon"><use href="#i-map"/></svg></span><div><h2>找到合適的家</h2><p>從預算與通勤，縮小找房範圍。</p></div></div></div>
-    <div class="start-demo" id="examples">
-      <div class="demo-heading"><div><div class="eyebrow">EVERY LIFE, A DIFFERENT ROUTE</div><h2>不同的生活，一樣值得安居。</h2></div><p>選一位示範人物，先走一遍。<br>所有人物與財務資料皆為模擬。</p></div>
+    <section class="crew-welcome" id="startCompanions" aria-label="選擇陪伴角色"></section>
+    <div class="start-demo">
+      <h2>或先看示範人物</h2>
       <div class="tickets" id="tickets"></div>
     </div>
   </section>
