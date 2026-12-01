@@ -1,0 +1,7 @@
+[0:v]split[bodyin][flamein];
+[bodyin]geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(gte(X,120)*lt(X,216)*gte(Y,246),0,alpha(X,Y))'[body];
+[flamein]crop=96:74:120:246,scale=w=96:h='max(2,round(ih*(0.88+0.12*cos(2*PI*n/6))))':eval=frame[flame];
+[body][flame]overlay=x=120:y=246:format=auto[assembled];
+[assembled]scale=276:276,rotate=angle='.07*sin(2*PI*t)':ow=304:oh=304:c=black@0[moving];
+color=c=black@0:s=352x352:r=24:d=2,format=rgba[canvas];
+[canvas][moving]overlay=x='22+3*sin(2*PI*t)':y='18-16*abs(sin(PI*t))':format=auto,scale=320:320,format=rgba[out]

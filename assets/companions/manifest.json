@@ -1,0 +1,103 @@
+{
+  "software": [
+    "FFmpeg",
+    "img2webp (libwebp)"
+  ],
+  "size": [
+    320,
+    320
+  ],
+  "fps": 24,
+  "frames": 48,
+  "loop_ms": 2000,
+  "characters": {
+    "fangzhou": {
+      "idle": {
+        "animated": "fangzhou-idle.webp",
+        "poster": "fangzhou-idle.png",
+        "bytes": 423426
+      },
+      "happy": {
+        "animated": "fangzhou-happy.webp",
+        "poster": "fangzhou-happy.png",
+        "bytes": 433040
+      },
+      "worried": {
+        "animated": "fangzhou-worried.webp",
+        "poster": "fangzhou-worried.png",
+        "bytes": 379582
+      },
+      "brake": {
+        "animated": "fangzhou-brake.webp",
+        "poster": "fangzhou-brake.png",
+        "bytes": 454318
+      }
+    },
+    "tantan": {
+      "idle": {
+        "animated": "tantan-idle.webp",
+        "poster": "tantan-idle.png",
+        "bytes": 502358
+      },
+      "happy": {
+        "animated": "tantan-happy.webp",
+        "poster": "tantan-happy.png",
+        "bytes": 515568
+      },
+      "worried": {
+        "animated": "tantan-worried.webp",
+        "poster": "tantan-worried.png",
+        "bytes": 517096
+      },
+      "brake": {
+        "animated": "tantan-brake.webp",
+        "poster": "tantan-brake.png",
+        "bytes": 482486
+      }
+    },
+    "huanhuan": {
+      "idle": {
+        "animated": "huanhuan-idle.webp",
+        "poster": "huanhuan-idle.png",
+        "bytes": 484354
+      },
+      "happy": {
+        "animated": "huanhuan-happy.webp",
+        "poster": "huanhuan-happy.png",
+        "bytes": 467306
+      },
+      "worried": {
+        "animated": "huanhuan-worried.webp",
+        "poster": "huanhuan-worried.png",
+        "bytes": 456234
+      },
+      "brake": {
+        "animated": "huanhuan-brake.webp",
+        "poster": "huanhuan-brake.png",
+        "bytes": 444418
+      }
+    },
+    "smalln": {
+      "idle": {
+        "animated": "smalln-idle.webp",
+        "poster": "smalln-idle.png",
+        "bytes": 364778
+      },
+      "happy": {
+        "animated": "smalln-happy.webp",
+        "poster": "smalln-happy.png",
+        "bytes": 341082
+      },
+      "worried": {
+        "animated": "smalln-worried.webp",
+        "poster": "smalln-worried.png",
+        "bytes": 358996
+      },
+      "brake": {
+        "animated": "smalln-brake.webp",
+        "poster": "smalln-brake.png",
+        "bytes": 456544
+      }
+    }
+  }
+}

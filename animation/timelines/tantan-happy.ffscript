@@ -1,0 +1,11 @@
+[0:v]split=4[cabinIn][wheel1In][wheel2In][wheel3In];
+[cabinIn]crop=320:218:0:0,pad=320:320:0:0:color=black@0[cabin];
+[wheel1In]crop=80:80:54:209,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte((X-40)*(X-40)+(Y-40)*(Y-40),1521),alpha(X,Y),0)',rotate=angle=2*PI*t:ow=114:oh=114:c=black@0[w1];
+[wheel2In]crop=80:80:133:209,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte((X-40)*(X-40)+(Y-40)*(Y-40),1521),alpha(X,Y),0)',rotate=angle=2*PI*t:ow=114:oh=114:c=black@0[w2];
+[wheel3In]crop=80:80:209:209,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte((X-40)*(X-40)+(Y-40)*(Y-40),1521),alpha(X,Y),0)',rotate=angle=2*PI*t:ow=114:oh=114:c=black@0[w3];
+[cabin][w1]overlay=37:192:format=auto[c1];
+[c1][w2]overlay=116:192:format=auto[c2];
+[c2][w3]overlay=192:192:format=auto[assembled];
+[assembled]scale=276:276,rotate=angle='.07*sin(2*PI*t)':ow=304:oh=304:c=black@0[moving];
+color=c=black@0:s=352x352:r=24:d=2,format=rgba[canvas];
+[canvas][moving]overlay=x='22+3*sin(2*PI*t)':y='18-16*abs(sin(PI*t))':format=auto,scale=320:320,format=rgba[out]

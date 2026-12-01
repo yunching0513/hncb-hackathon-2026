@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>角色動畫試映室｜居住安心導航</title>
+  <link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="companions.css">
+  <style>
+    body{background:#f6f9fc}.studio{max-width:1140px;margin:auto;padding:32px 24px 60px}.studio>a{font-size:13px;display:inline-flex;min-height:44px;align-items:center}.studio h1{font-size:clamp(28px,5vw,44px);line-height:1.4;margin:20px 0 12px}.studio-intro{color:#536c7d;max-width:42em;font-size:15px}.studio-controls{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:24px 0}.studio-controls .seg{margin:0;border:1px solid #adc4d4;border-radius:8px;overflow:hidden}.studio-controls .seg button{border-right:1px solid #adc4d4;font-size:13px}.studio-controls .seg button[aria-pressed="true"]{background:#2d668d}.studio-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}.studio-card{background:white;border:1px solid #d3e2ec;border-radius:14px;padding:22px;overflow:hidden}.studio-card>.crew-image{width:100%;height:auto;aspect-ratio:1}.studio-card h2{font-size:23px;margin:10px 0 3px}.studio-card h2 span{font-size:11px;font-weight:400;margin-left:10px;color:#5d7586}.studio-card p{font-size:13px;color:#536c7d;line-height:1.9;margin:8px 0 16px}.studio-card button{width:100%;min-height:44px;font:700 13px sans-serif;color:#2b6187;background:#eff7fc;border:1px solid #bad3e4;border-radius:6px;cursor:pointer}.studio-card button[aria-pressed="true"]{background:#d9edf9;border-color:#3479a2}.studio-footer{font-size:12px;color:#596f7f;margin-top:24px;line-height:1.9}.studio-return{display:inline-block;min-height:44px;margin-top:10px}@media(max-width:650px){.studio{padding:20px 20px 40px}.studio-grid{grid-template-columns:1fr}.studio-card{display:grid;grid-template-columns:135px 1fr;padding:16px;gap:0 12px;align-items:center}.studio-card>.crew-image{grid-row:1/4;width:135px;height:145px}.studio-card h2{font-size:21px}.studio-card h2 span{display:block;margin:2px 0;font-size:10px}.studio-card p{font-size:11px;margin:5px 0 10px}.studio-card button{font-size:12px}.studio-intro{font-size:13px}.studio-controls{gap:12px}.studio-controls .seg button{padding:9px 11px;font-size:12px}}
+    .studio-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+    @media(max-width:900px){.studio-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:650px){.studio-grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body><main class="studio">
+  <a href="index.html#/start">← 回居住安心導航</a>
+  <h1>角色動畫試映室</h1>
+  <p class="studio-intro">小n、方舟、探探、環環準備好了。切換表情，看看夥伴如何回應生活裡的好消息、小擔心與需要停下來的時刻。</p>
+  <div class="studio-controls"><div id="moodControls" class="seg" role="group" aria-label="選擇試播動作"></div><div id="motionControl"></div></div>
+  <div id="studioGrid" class="studio-grid"></div>
+  <p class="studio-footer" id="studioStatus" role="status" aria-live="polite"></p>
+  <a class="studio-return" href="index.html#/start">選好夥伴，開始規劃居住路線 →</a>
+</main><script type="module" src="mascots.js"></script></body>
+</html>
