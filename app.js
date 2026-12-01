@@ -383,3 +383,5 @@ const spy = new IntersectionObserver((entries) => {
   }
 }, { rootMargin: "-45% 0px -50% 0px" });
 document.querySelectorAll("main section").forEach((sec) => spy.observe(sec));
+// 內容是動態產生的，載入時若網址帶 #錨點，等畫面畫完再捲過去
+if (location.hash) requestAnimationFrame(() => document.querySelector(location.hash)?.scrollIntoView());
