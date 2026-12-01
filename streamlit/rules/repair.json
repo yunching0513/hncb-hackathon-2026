@@ -1,0 +1,28 @@
+{
+  "name": "社區修繕與整建維護",
+  "verified_rules": {
+    "old_house_extension_min_age": 30,
+    "old_house_extension_note": "內政部國土署老宅延壽計畫：屋齡30年以上合法建築物，先到先審。",
+    "ntpc_facade_or_seismic_cap": 15000000,
+    "ntpc_elevator_cap": 3400000,
+    "ntpc_seismic_ratio_cap": 0.85,
+    "taipei_strategic_area_ratio_cap": 0.90
+  },
+  "estimates": {
+    "verified": false,
+    "basis": "Demo粗估單價，僅供展示試算流程，上線前請以估價或公開標案資料更新。",
+    "items": [
+      {"key": "facade", "name": "外牆修繕", "from_age": 20, "per_household": 150000},
+      {"key": "waterproof", "name": "屋頂防水", "from_age": 15, "per_household": 30000},
+      {"key": "pipes", "name": "公共管線更新", "from_age": 25, "per_household": 40000},
+      {"key": "seismic", "name": "耐震補強", "from_age": 35, "per_household": 200000},
+      {"key": "elevator", "name": "增設電梯（無電梯者）", "from_age": 30, "per_household": 250000, "only_if_no_elevator": true}
+    ],
+    "subsidy_ratio_assumption": 0.5
+  },
+  "sources": [
+    {"title": "天下：2026老宅延壽補助", "url": "https://www.cw.com.tw/article/5140763"},
+    {"title": "旺得富：新北整建維護補助", "url": "https://wantrich.chinatimes.com/news/20251212900116-420501"},
+    {"title": "臺北市建築物外牆安全整新補助項目", "url": "https://laws.gov.taipei/law/LawSearch/LawExport/FL088307?type=0"}
+  ]
+}

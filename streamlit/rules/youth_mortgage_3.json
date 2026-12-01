@@ -1,0 +1,36 @@
+{
+  "name": "青年安心成家購屋優惠貸款3.0（青安3.0）",
+  "effective_from": "2026-08-01",
+  "apply_until": "2029-07-31",
+  "verified": true,
+  "rules": {
+    "max_age_exclusive": 50,
+    "age_plus_loan_years_max": 80,
+    "max_annual_income_individual": 2000000,
+    "price_caps": {
+      "臺北市": 35000000,
+      "新北市": 25000000,
+      "新竹縣": 25000000,
+      "新竹市": 25000000,
+      "_default": 20000000
+    },
+    "loan_caps": {
+      "base": 10000000,
+      "newlywed_within_2y": 12000000,
+      "with_minor_child": 15000000
+    },
+    "subsidized_rate": 0.01775,
+    "subsidy_years": 3,
+    "once_in_lifetime": true,
+    "requires_no_own_house": true
+  },
+  "notes": [
+    "年齡條件：報導寫法有「50歲以下」與「未滿50歲」兩種，程式採較保守的未滿50歲，上線前以財政部公告為準。",
+    "無自有住宅條件沿用青安2.0（本人、配偶及未成年子女名下無自有住宅），3.0是否相同待財政部公告確認。",
+    "利息補貼為3年1.775%，期滿後逐年回復原貸款利率。"
+  ],
+  "sources": [
+    {"title": "商業周刊：青安3.0八月上路", "url": "https://smart.businessweekly.com.tw/focus/blog/3021973"},
+    {"title": "Newtalk：政院拍板青安貸款3.0", "url": "https://today.line.me/tw/v3/article/kEKwx1q"}
+  ]
+}

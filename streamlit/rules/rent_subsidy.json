@@ -1,0 +1,33 @@
+{
+  "name": "300億元中央擴大租金補貼專案（115年度）",
+  "apply_period": ["2026-01-01", "2026-12-31"],
+  "rules": {
+    "min_age": 18,
+    "requires_no_own_house": true,
+    "legal_housing_required": true,
+    "illegal_housing_examples": ["頂樓加蓋", "違章建築", "無房屋稅籍之未保存登記建物"],
+    "income_multiple_general": 3.0,
+    "income_multiple_marriage_child": 3.5,
+    "newlywed_bonus": 0.5,
+    "per_child_bonus": 0.5,
+    "bonus_cap": "不得超過實際租金",
+    "amount_range_monthly": [2000, 8000]
+  },
+  "monthly_income_cap_per_person": {
+    "verified": false,
+    "basis": "112年報導：臺北市每人每月平均所得56,046元以下、新北市47,400元以下（最低生活費3倍）。115年數字請依國土署公告更新。",
+    "臺北市": 56046,
+    "新北市": 47400
+  },
+  "base_amount_monthly": {
+    "verified": false,
+    "basis": "Demo示意值。實際補貼依縣市與身分分級，介於每月2,000至8,000元，請依國土署115年度公告的金額表更新。",
+    "臺北市": 5000,
+    "新北市": 4000
+  },
+  "sources": [
+    {"title": "商業周刊：2026租金補貼懶人包", "url": "https://www.businessweekly.com.tw/focus/blog/3012547"},
+    {"title": "NOWnews：婚育加碼與包租代管第5期", "url": "https://www.nownews.com/news/6771131"},
+    {"title": "天下：300億租金補貼關鍵五問（112年所得門檻）", "url": "https://www.cw.com.tw/article/5121740"}
+  ]
+}

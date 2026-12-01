@@ -1,0 +1,13 @@
+{
+  "_note": "可調參數。安心線30%是常見經驗法則；市場利率與生活費為Demo示意值，Demo時請改成當下行情。",
+  "safe_housing_cost_ratio": 0.30,
+  "bank_max_payment_ratio": 0.50,
+  "down_payment_ratio": 0.20,
+  "max_ltv": 0.80,
+  "market_mortgage_rate": 0.0245,
+  "stress_rate_add": 0.01,
+  "default_loan_years": 30,
+  "living_cost_monthly_default": 18000,
+  "emergency_fund_months": 6,
+  "fair_price_band": 0.10
+}
