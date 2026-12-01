@@ -21,6 +21,7 @@ const state = {
   persona: "ting", profile: E.defaultProfile(PERSONAS[0].p), choseSafe: false, event: null,
   kind: "rent", mapKind: "rent", sel: null, sample: "購屋：新店老公寓", checkText: SAMPLES["購屋：新店老公寓"], fund: 0,
   repair: { age: 35, households: 24, fund: 80, city: "臺北市", elevator: false, committee: true },
+  screen: "start", q: 0, linked: false, linkPhase: "ask", ans: {}, tool: "check", fromResult: false,
 };
 
 const statusTag = (s) => `<span class="status ${s === E.OK ? "s-ok" : s === E.MAYBE ? "s-maybe" : "s-no"}">${s}</span>`;
@@ -33,7 +34,7 @@ const flag = (t) => `<div class="flag">${ic("alert")}<span>${t}</span></div>`;
 // ---------- 人物票卡與表單 ----------
 function renderTickets() {
   $("#tickets").innerHTML = PERSONAS.map((x) =>
-    `<button class="ticket" data-persona="${x.id}" aria-pressed="${state.persona === x.id}"><span><b>${x.label}</b><span>${x.sub}</span></span><span class="go">${state.persona === x.id ? "目前" : "切換"}</span></button>`).join("");
+    `<button class="ticket" data-persona="${x.id}" aria-pressed="${state.persona === x.id}"><span><b>${x.label}</b><span>${x.sub}</span></span><span class="go">看結果${ic("next")}</span></button>`).join("");
 }
 
 const FIELDS = [
@@ -49,6 +50,111 @@ function renderForm() {
     + `<label>工作地點<select data-k="workDistrict">${E.ctx.hubs.map((h) => `<option ${p.workDistrict === h ? "selected" : ""}>${h}</option>`).join("")}</select></label>`
     + `<label class="chk"><input type="checkbox" data-k="claimedSubsidy" ${p.claimedSubsidy ? "checked" : ""}>已申請租金補貼</label>`
     + `<label class="chk"><input type="checkbox" data-k="autoSaving" ${p.autoSaving ? "checked" : ""}>已設定自動轉存</label>`;
+}
+
+
+// ---------- 開始流程：授權帶入（模擬）與一題一頁 ----------
+const MOCK_ACCOUNT = { monthlyIncome: 52000, savings: 430000, monthlyDebt: 0 }; // 模擬帳戶資料，不連任何真實帳戶
+const opt = (label, apply, sub = "") => ({ label, apply, sub });
+const QUESTIONS = [
+  { key: "age", icon: "cal", title: "你幾歲？", why: "青年安心成家貸款看年齡，也影響貸款年限。", options: [
+    opt("20–24歲", (p) => (p.age = 22)), opt("25–29歲", (p) => (p.age = 27)), opt("30–34歲", (p) => (p.age = 32)),
+    opt("35–39歲", (p) => (p.age = 37)), opt("40–44歲", (p) => (p.age = 42)), opt("45–49歲", (p) => (p.age = 47)), opt("50歲以上", (p) => (p.age = 52))] },
+  { key: "household", icon: "people", title: "你跟誰住？", why: "租金補貼對新婚、有小孩的家庭有加碼。", options: [
+    opt("自己一個人", (p) => Object.assign(p, { marital: "single", householdSize: 1, minorChildren: 0 })),
+    opt("跟伴侶（已婚或同居）", (p) => Object.assign(p, { marital: "married", householdSize: 2, minorChildren: 0 })),
+    opt("新婚2年內", (p) => Object.assign(p, { marital: "newlywed", householdSize: 2, minorChildren: 0 }), "補貼加碼"),
+    opt("有小孩", null, "選了再問幾個")],
+    follow: { when: 3, title: "幾個未滿18歲的孩子？", options: [1, 2, 3].map((n) => opt(n === 3 ? "3個以上" : `${n}個`, (p) => Object.assign(p, { marital: "married", minorChildren: n, householdSize: 2 + n }))) } },
+  { key: "income", icon: "coin", linked: true, title: (p) => (p.householdSize > 1 ? "全家每月收入大約多少？" : "你每月收入大約多少？"), why: "選區間就好，用來算安心租金上限（收入的30%）。", options:
+    [[28000, "3萬以下"], [35000, "3–4萬"], [45000, "4–5萬"], [55000, "5–6萬"], [70000, "6–8萬"], [90000, "8–10萬"], [125000, "10–15萬"], [170000, "15萬以上"]]
+      .map(([v, l]) => opt(l, (p) => { p.householdIncome = v; p.monthlyIncome = p.householdSize > 1 ? Math.round(v * 0.55) : v; })) },
+  { key: "savings", icon: "stack", linked: true, title: "現在存款大約多少？", why: "決定頭期款要存幾年、緊急預備金夠不夠。", options:
+    [[50000, "10萬以下"], [200000, "10–30萬"], [450000, "30–60萬"], [800000, "60–100萬"], [1500000, "100–200萬"], [3000000, "200–400萬"], [5000000, "400萬以上"]].map(([v, l]) => opt(l, (p) => (p.savings = v))) },
+  { key: "debt", icon: "doc", linked: true, title: "每月有在還的貸款嗎？", why: "車貸、學貸、信貸都算，會先扣掉再算房貸。", options:
+    [[0, "沒有"], [3000, "5千以下"], [8000, "5千–1萬"], [15000, "1–2萬"], [25000, "2萬以上"]].map(([v, l]) => opt(l, (p) => (p.monthlyDebt = v))) },
+  { key: "work", icon: "train", title: "你在哪一區上班？", why: "點地圖或下面的按鈕。原型先支援5個就業中心。", work: true },
+  { key: "housing", icon: "home", title: "你現在住哪裡？", why: "看你現在的居住支出有沒有超過安心線。", options: [
+    opt("租屋", null, "選了再問租金"), opt("住家裡", (p) => Object.assign(p, { currentRent: 0, ownsHouse: false })), opt("已經有房子", (p) => Object.assign(p, { currentRent: 0, ownsHouse: true }))],
+    follow: { when: 0, title: "每月房租大約多少？", options: [[9000, "1萬以下"], [12500, "1–1.5萬"], [17500, "1.5–2萬"], [22500, "2–2.5萬"], [28000, "2.5萬以上"]].map(([v, l]) => opt(l, (p) => Object.assign(p, { currentRent: v, ownsHouse: false }))) } },
+  { key: "goal", icon: "key", title: "接下來你比較想？", why: "決定路線的終點站。", options: [
+    opt("先租得穩", (p) => (p.goal = "rent")), opt("存錢買房", (p) => (p.goal = "buy")), opt("還不確定", (p) => (p.goal = "undecided"))] },
+];
+const COMMUTE = [20, 30, 40, 60];
+const activeQs = () => QUESTIONS.filter((q) => !(state.linked && q.linked));
+
+function renderLink() {
+  const box = $("#scrLink");
+  if (state.linkPhase === "loading") {
+    box.innerHTML = `<div class="flow"><div class="loading"><span></span><span></span><span></span></div><h2>正在讀取帳戶資料</h2><p class="muted">模擬：近6個月薪轉、存款餘額、每月貸款</p></div>`;
+    return;
+  }
+  if (state.linkPhase === "done") {
+    box.innerHTML = `<div class="flow">
+      <div class="flow-top"><button class="iconbtn" data-act="linkBack" aria-label="上一步">${ic("back")}</button><span class="muted">已帶入</span></div>
+      <h2 class="q">這些對嗎？</h2>
+      <div class="linked">
+        <div><span class="gi">${ic("coin")}</span><div><div class="muted">近6個月平均薪轉</div><b>${fmt(MOCK_ACCOUNT.monthlyIncome)}元／月</b></div></div>
+        <div><span class="gi">${ic("stack")}</span><div><div class="muted">存款餘額</div><b>${wan(MOCK_ACCOUNT.savings)}</b></div></div>
+        <div><span class="gi">${ic("doc")}</span><div><div class="muted">每月貸款</div><b>${MOCK_ACCOUNT.monthlyDebt ? fmt(MOCK_ACCOUNT.monthlyDebt) + "元" : "沒有"}</b></div></div>
+      </div>
+      <button class="btn big" data-act="linkOk">對，繼續${ic("next")}</button>
+      <button class="btn ghost wide" data-act="linkNo">不對，我自己選</button>
+      ${note("原型示範：帶入的是模擬資料，不會連到任何真實帳戶。")}</div>`;
+    return;
+  }
+  box.innerHTML = `<div class="flow">
+    <div class="flow-top"><button class="iconbtn" data-go="start" aria-label="回開始頁">${ic("back")}</button></div>
+    <span class="gi big">${ic("key")}</span>
+    <h2 class="q">要不要直接帶入你的帳戶資料？</h2>
+    <p class="why">少答3題，只要確認就好。</p>
+    <div class="consent">
+      <div><b>會帶入</b><ul><li>近6個月平均薪轉收入</li><li>存款餘額</li><li>每月貸款金額</li></ul></div>
+      <div><b>不會帶入</b><ul><li>交易明細</li><li>其他銀行的帳戶</li></ul></div>
+    </div>
+    <button class="btn big" data-act="link">授權帶入${ic("next")}</button>
+    <button class="btn ghost wide" data-act="nolink">我自己選</button>
+    ${note("原型示範：授權流程與帳戶資料都是模擬的。")}</div>`;
+}
+
+function workMap(p) {
+  // 雙北行政區，5個就業中心可點
+  const hubs = new Set(E.ctx.hubs), D = GEO.districts.filter((d) => hubs.has(d.name));
+  const xs = D.map((d) => d.cx), ys = D.map((d) => d.cy), pad = 60;
+  const vx = Math.min(...xs) - pad, vy = Math.min(...ys) - pad, vw = Math.max(...xs) - vx + pad, vh = Math.max(...ys) - vy + pad;
+  let svg = `<svg class="workmap" viewBox="${vx} ${vy} ${vw} ${vh}" role="group" aria-label="點選上班的行政區" font-family="Inter, Noto Sans TC, sans-serif">`;
+  for (const d of GEO.districts) {
+    const hub = hubs.has(d.name), on = p.workDistrict === d.name && state.ans.work != null;
+    svg += hub ? `<path class="wd hub${on ? " on" : ""}" d="${d.d}" data-work="${d.name}" tabindex="-1"><title>${d.name}</title></path>` : `<path class="wd" d="${d.d}"/>`;
+  }
+  for (const d of GEO.districts.filter((x) => hubs.has(x.name))) svg += `<text x="${d.cx}" y="${d.cy + 8}" text-anchor="middle" font-size="26" font-weight="700" fill="#24323f" paint-order="stroke" stroke="#fff" stroke-width="5" pointer-events="none">${d.name.replace("區", "")}</text>`;
+  return svg + "</svg>";
+}
+
+function renderAsk() {
+  const qs = activeQs(), i = Math.min(state.q, qs.length - 1), q = qs[i], p = state.profile, a = state.ans[q.key];
+  const title = typeof q.title === "function" ? q.title(p) : q.title;
+  const prog = `<div class="prog" aria-label="第${i + 1}題，共${qs.length}題">${qs.map((_, k) => `<span class="${k < i ? "done" : k === i ? "now" : ""}"></span>`).join("")}</div>`;
+  let body = "";
+  if (q.work) {
+    body = `${workMap(p)}<div class="chips cols3">${E.ctx.hubs.map((h) => `<button class="chip" data-work="${h}" aria-pressed="${p.workDistrict === h && a != null}">${h}</button>`).join("")}</div>`;
+    if (a != null) body += `<h3 class="follow">通勤最多可以接受多久？</h3><div class="chips cols4">${COMMUTE.map((m) => `<button class="chip" data-commute="${m}" aria-pressed="${state.ans.commute === m}">${m}分鐘</button>`).join("")}</div>`;
+  } else {
+    body = `<div class="chips">${q.options.map((o, k) => `<button class="chip" data-ans="${k}" aria-pressed="${a === k}"><span>${o.label}</span>${o.sub ? `<small>${o.sub}</small>` : ""}</button>`).join("")}</div>`;
+    if (q.follow && a === q.follow.when) body += `<h3 class="follow">${q.follow.title}</h3><div class="chips cols3">${q.follow.options.map((o, k) => `<button class="chip" data-fans="${k}" aria-pressed="${state.ans[q.key + "F"] === k}">${o.label}</button>`).join("")}</div>`;
+  }
+  $("#scrAsk").innerHTML = `<div class="flow">
+    <div class="flow-top"><button class="iconbtn" data-act="qBack" aria-label="上一題">${ic("back")}</button>${prog}<span class="muted">${i + 1}／${qs.length}</span></div>
+    <span class="gi big">${ic(q.icon)}</span>
+    <h2 class="q">${title}</h2><p class="why">${q.why}</p>
+    ${body}
+    <button class="skip" data-act="qSkip">跳過，先用常見的值</button></div>`;
+}
+
+function nextQ() {
+  const qs = activeQs();
+  if (state.fromResult || state.q >= qs.length - 1) { state.fromResult = false; state.persona = null; go("route"); return; }
+  go("ask", state.q + 1);
 }
 
 // ---------- 1. 居住路線圖 ----------
@@ -87,15 +193,24 @@ function renderRoute(p, card, g) {
   const a = card.a, years = card.plan.years;
   const lines = E.explain(card);
   const explain = `<p class="conclusion">${lines[0]}</p><ul>${lines.slice(1).map((t) => `<li>${t}</li>`).join("")}</ul>`;
-  const program = (res, extra) => `<div class="card"><h3>${res.program}${statusTag(res.status)}</h3>${extra}
-    <ul>${res.reasons.map((r) => `<li>${r}</li>`).join("")}${res.missing.map((m) => `<li>還需要確認：${m}</li>`).join("")}</ul>
-    ${res.demo.map(note).join("")}</div>`;
+  const program = (res, extra) => `<div class="card pol"><h3>${res.program}${statusTag(res.status)}</h3>${extra}
+    <details class="why-d"><summary>看判斷依據</summary><ul>${res.reasons.map((r) => `<li>${r}</li>`).join("")}${res.missing.map((m) => `<li>還需要確認：${m}</li>`).join("")}</ul>
+    ${res.demo.map(note).join("")}</details></div>`;
   const f = card.youth.figures;
   const youthExtra = `<div>貸款上限 <b>${wan(f.loanCap)}</b>${f.priceCap ? `；${card.city}總價上限 <b>${wan(f.priceCap)}</b>` : ""}；前${f.years}年優惠利率${(f.rate * 100).toFixed(3)}%</div>`
     + (card.ys ? `<div class="muted">以安心額度試算：優惠期月付約${fmt(card.ys.during)}元，期滿後約${fmt(card.ys.after)}元</div>` : "");
   const rentExtra = card.rent.figures.amount ? `<div>示意補貼：每月約 <b>${fmt(card.rent.figures.amount)}元</b></div>` : "";
-  $("#route").innerHTML = `${head("居住路線圖", "route", ["id"])}
-    <div class="muted">${p.name}的建議路線</div><div class="verdict">${card.verdict}</div>
+  const inc = a.income, debt = p.monthlyDebt || 0;
+  const parts = [["居住", a.affordableRent, "#5fb4e5", "home"], ["生活", a.livingCost, "#d5dbe0", "stack"], ["貸款", debt, "#f39200", "doc"], ["可存", Math.max(0, a.monthlySaving), "#24323f", "key"]].filter((x) => x[1] > 0);
+  const tot = parts.reduce((t, x) => t + x[1], 0) || 1;
+  const over = p.currentRent && p.currentRent > a.affordableRent;
+  const split = `<div class="split"><div class="split-k">每月${fmt(inc)}元，建議這樣分</div>
+      <div class="split-bar">${parts.map(([k, v, c]) => `<span style="width:${(v / tot) * 100}%;background:${c}" title="${k}${fmt(v)}元"></span>`).join("")}</div>
+      <div class="split-legend">${parts.map(([k, v, c, i]) => `<div><i style="background:${c}"></i><span>${k}</span><b>${fmt(v)}元</b></div>`).join("")}</div>
+      ${over ? flag(`你現在月租${fmt(p.currentRent)}元，比安心上限多${fmt(p.currentRent - a.affordableRent)}元。`) : ""}</div>`;
+  $("#route").innerHTML = `${head("你的居住路線", "route", ["id"])}
+    <div class="muted">${p.name}的建議</div><div class="verdict">${card.verdict}</div>
+    ${split}
     <div class="route">${routeSVG(p, g, card)}</div>
     <div class="metrics">
       <div class="metric id"><div class="k">居住支出安心上限</div><div class="v">${fmt(a.affordableRent)}元</div></div>
@@ -103,12 +218,13 @@ function renderRoute(p, card, g) {
       <div class="metric"><div class="k">安心房貸額度</div><div class="v">${wan(a.safeLoan)}</div></div>
       <div class="metric"><div class="k">存到頭期款</div><div class="v">${years === 0 ? "已足夠" : years === null ? "無法估算" : `約${years}年`}</div></div>
     </div>
-    <div class="card explain"><h3>給你的說明</h3>${explain}${note("部分金額為示意值；說明文字由規則引擎產生，正式版由Amazon Bedrock改寫成白話。")}</div>
-    <div class="grid2" style="margin-top:18px">${program(card.rent, rentExtra)}${program(card.youth, youthExtra)}</div>
-    <div class="rule">${ic("train")}通勤${p.maxCommute}分鐘內的行政區 <span class="cat c-move">交通・通勤</span></div>
+    <h3 class="sub">可以申請的政策</h3>
+    <div class="grid2">${program(card.rent, rentExtra)}${program(card.youth, youthExtra)}</div>
+    <details class="more"><summary>${ic("info")}給你的完整說明</summary>${explain}${note("部分金額為示意值；說明文字由規則引擎產生，正式版由Amazon Bedrock改寫成白話。")}</details>
+    <details class="more"><summary>${ic("train")}通勤${p.maxCommute}分鐘內各區行情</summary>
     <div class="scroll"><table><thead><tr><th>行政區</th><th class="n">到${p.workDistrict}</th><th class="n">套房月租（10坪）</th><th class="n">2房月租（25坪）</th><th class="n">2房總價（25坪）</th><th>套房在預算內</th></tr></thead>
     <tbody>${card.area.map((r) => `<tr><td>${r.district}</td><td class="n">${r.commute}分鐘</td><td class="n">${fmt(r.rentSuite)}元</td><td class="n">${fmt(r.rent2)}元</td><td class="n">${wan(r.price2)}</td><td>${r.rentOk ? `<span class="status s-ok" style="margin:0">是</span>` : "否"}</td></tr>`).join("")}</tbody></table></div>
-    ${note("行情為示意值；接上實價登錄後換成真實中位數。")}`;
+    ${note("行情為示意值；接上實價登錄後換成真實中位數。")}</details>`;
 }
 
 // ---------- 2. 安心煞車 ----------
@@ -318,23 +434,22 @@ function renderMap(p, a) {
       <p class="lede" style="font-size:18px" id="mapLede"></p><div id="mapSeg"></div>
       <div class="mapwrap"><div class="mapfig" id="mapCanvas"></div><div id="mapPanel"></div></div><div id="mapNote"></div>`;
   }
-  $("#mapLede").textContent = `綠色是${p.workDistrict}和通勤${p.maxCommute}分鐘內的行政區；深色方塊是推薦物件，數字是名次，點一下看推薦理由。${live ? "地圖可以縮放，用＋－按鈕或雙指。" : ""}`;
+  $("#mapLede").textContent = `通勤${p.maxCommute}分鐘內、付得起的${kind === "rent" ? "租屋" : "購屋"}物件。點方塊看推薦理由。`;
   $("#mapSeg").innerHTML = `<div class="seg" style="margin-top:16px"><button data-mapkind="rent" aria-pressed="${kind === "rent"}">租屋</button><button data-mapkind="sale" aria-pressed="${kind === "sale"}">購屋</button></div>`;
   if (live) leafletMap(p, kind, recs, rank, all, near);
   else { $("#mapCanvas").classList.remove("leaf"); $("#mapCanvas").innerHTML = svgMap(p, kind, recs, rank, all, near); }
   const sel = recs.find((c) => c.listing.id === state.sel);
-  const detail = sel ? `<div class="card" style="margin-top:16px"><div class="card-top"><span class="rank">${rank[sel.listing.id]}</span><span class="muted">${sel.listing.district}・${sel.listing.ping}坪・屋齡${sel.listing.age}年</span></div>
+  const detail = sel ? `<div class="card" style="margin:0 0 16px"><div class="card-top"><span class="rank">${rank[sel.listing.id]}</span><span class="muted">${sel.listing.district}・${sel.listing.ping}坪・屋齡${sel.listing.age}年</span></div>
       <h3>${sel.listing.title}</h3><div class="price">${kind === "rent" ? `${fmt(sel.listing.rent)}元/月` : `總價${wan(sel.listing.price)}`}</div>
       <ul>${sel.reasons.map((r) => `<li>${r}</li>`).join("")}</ul>${sel.flags.map(flag).join("")}
       <button class="btn ghost" data-act="tocheck" data-id="${sel.listing.id}" style="margin-top:10px">用物件健檢看詳細</button></div>` : "";
-  $("#mapPanel").innerHTML = `<div class="legend">
+  $("#mapPanel").innerHTML = `${detail}<div class="legend">
         <span><i style="background:${live ? "rgba(76,182,72,.45)" : "var(--green)"}"></i>工作地點：${p.workDistrict}</span>
         <span><i style="background:${live ? "rgba(76,182,72,.15)" : "#e3f3e2"}"></i>通勤${p.maxCommute}分鐘內</span>
         <span><i style="background:var(--deep)"></i>推薦物件（數字＝名次）</span>
         <span><i style="background:#fff;border-color:var(--muted);width:12px;height:12px"></i>超過安心線或通勤上限</span></div>
       ${recs.length ? `<ol class="reclist">${recs.map((c, i) => `<li><button data-sel="${c.listing.id}" aria-pressed="${c.listing.id === state.sel}"><span class="rank">${i + 1}</span><span>${c.listing.title.replace("【模擬】", "")}<br><span class="muted">${c.listing.district}・${c.commute ?? "-"}分鐘</span></span><span class="p">${kind === "rent" ? `${fmt(c.listing.rent)}元` : wan(c.listing.price)}</span></button></li>`).join("")}</ol>`
-        : `<div class="card">沒有符合條件的${kind === "sale" ? "購屋" : "租屋"}物件。購屋物件常因壓力情境月付超過安心線被篩掉，這正是煞車在作用。</div>`}
-      ${detail}`;
+        : `<div class="card">沒有符合條件的${kind === "sale" ? "購屋" : "租屋"}物件。購屋物件常因壓力情境月付超過安心線被篩掉，這正是煞車在作用。</div>`}`;
   $("#mapNote").innerHTML = note(`物件皆為模擬資料，地圖上的位置是行政區內的示意位置，不是實際地址。${live ? "底圖：內政部國土測繪中心臺灣通用電子地圖。" : ""}行政區界：內政部（taiwan-atlas，MIT授權）。`);
 }
 
@@ -397,10 +512,40 @@ function renderRepair() {
 
 // ---------- 主流程 ----------
 function render() {
-  const p = state.profile, card = E.pathCard(p), g = E.game(p);
-  renderTickets(); renderRoute(p, card, g); renderBrake(p, card); renderGame(p, g);
-  renderListings(p, card.a); renderMap(p, card.a); renderCheck(p, card.a); renderRepair();
+  const p = state.profile, card = E.pathCard(p), g = E.game(p), scr = state.screen;
+  document.querySelectorAll(".screen").forEach((el) => (el.hidden = el.dataset.screen !== scr));
+  const result = ["route", "map", "game", "tools"].includes(scr);
+  $("#tabbar").hidden = !result; $("#editBtn").hidden = !result; document.body.classList.toggle("has-tabs", result);
+  $("#tribute").hidden = !(result || scr === "start");
+  document.querySelectorAll("#tabbar a").forEach((x) => x.setAttribute("aria-current", x.dataset.tab === scr ? "page" : "false"));
+  if (scr === "start") renderTickets();
+  else if (scr === "link") renderLink();
+  else if (scr === "ask") renderAsk();
+  else if (scr === "route") { renderRoute(p, card, g); renderBrake(p, card); renderForm(); }
+  else if (scr === "map") renderMap(p, card.a);
+  else if (scr === "game") renderGame(p, g);
+  else if (scr === "tools") {
+    $("#toolSeg").innerHTML = `<button data-tool="check" aria-pressed="${state.tool === "check"}">${ic("check")}物件健檢</button><button data-tool="repair" aria-pressed="${state.tool === "repair"}">${ic("repair")}社區修繕</button>`;
+    $("#check").hidden = state.tool !== "check"; $("#repair").hidden = state.tool !== "repair";
+    if (state.tool === "check") renderCheck(p, card.a); else renderRepair();
+  }
 }
+
+// 以網址hash切換頁面，手機返回鍵也能用
+function go(screen, q) {
+  const h = screen === "ask" ? `#/ask/${q ?? 0}` : `#/${screen}`;
+  if (location.hash !== h) location.hash = h; else route();
+}
+function route() {
+  const [, scr = "start", n] = location.hash.split("/");
+  const ok = ["start", "link", "ask", "route", "map", "game", "tools"].includes(scr) ? scr : "start";
+  const prev = state.screen; state.screen = ok; if (ok === "ask") state.q = +n || 0;
+  if (ok === "map" && prev !== "map") fitKey = "";
+  if (ok !== "link" && state.linkPhase === "loading") state.linkPhase = "ask";
+  render(); if (prev !== ok || ok === "ask") window.scrollTo(0, 0);
+  if (ok === "map" && LM) setTimeout(() => LM && LM.invalidateSize(), 50);
+}
+window.addEventListener("hashchange", route);
 
 function selectPin(id) { state.sel = id; const y = window.scrollY; render(); window.scrollTo(0, y); }
 document.addEventListener("keydown", (e) => {
@@ -410,9 +555,27 @@ document.addEventListener("keydown", (e) => {
 document.addEventListener("click", (e) => {
   const g = e.target.closest("[data-pin]");
   if (g) { selectPin(g.dataset.pin); return; }
-  const t = e.target.closest("button");
+  const wp = e.target.closest("path[data-work]");
+  const t = wp || e.target.closest("button");
   if (!t) return;
-  if (t.dataset.persona) { state.persona = t.dataset.persona; state.profile = E.defaultProfile(PERSONAS.find((x) => x.id === t.dataset.persona).p); state.event = null; renderForm(); }
+  const ds = t.dataset;
+  if (ds.go) { if (ds.go === "link") { state.linkPhase = "ask"; } go(ds.go); return; }
+  if (ds.act === "link") { state.linkPhase = "loading"; render(); setTimeout(() => { if (state.linkPhase === "loading") { state.linkPhase = "done"; render(); } }, 1400); return; }
+  if (ds.act === "linkOk") { Object.assign(state.profile, MOCK_ACCOUNT, { householdIncome: null, name: "你" }); state.linked = true; state.persona = null; go("ask", 0); return; }
+  if (ds.act === "linkNo" || ds.act === "nolink") { state.linked = false; state.profile.name = "你"; state.persona = null; go("ask", 0); return; }
+  if (ds.act === "linkBack") { state.linkPhase = "ask"; render(); return; }
+  if (ds.act === "qBack") { if (state.q > 0) go("ask", state.q - 1); else go("link"); return; }
+  if (ds.act === "qSkip") { nextQ(); return; }
+  if (ds.ans != null) {
+    const q = activeQs()[state.q], o = q.options[+ds.ans]; state.ans[q.key] = +ds.ans;
+    if (o.apply) { o.apply(state.profile); if (q.key === "household" && state.linked) state.profile.householdIncome = null; setTimeout(nextQ, 180); }
+    render(); return;
+  }
+  if (ds.fans != null) { const q = activeQs()[state.q]; state.ans[q.key + "F"] = +ds.fans; q.follow.options[+ds.fans].apply(state.profile); render(); setTimeout(nextQ, 180); return; }
+  if (ds.work) { state.profile.workDistrict = ds.work; state.ans.work = ds.work; render(); return; }
+  if (ds.commute) { state.profile.maxCommute = +ds.commute; state.ans.commute = +ds.commute; render(); setTimeout(nextQ, 180); return; }
+  if (ds.tool) { state.tool = ds.tool; render(); return; }
+  if (ds.persona) { state.persona = ds.persona; state.profile = E.defaultProfile(PERSONAS.find((x) => x.id === ds.persona).p); state.event = null; state.choseSafe = false; go("route"); return; }
   else if (t.dataset.act === "safe") state.choseSafe = true;
   else if (t.dataset.act === "claim") { state.profile.claimedSubsidy = true; renderForm(); }
   else if (t.dataset.act === "auto") { state.profile.autoSaving = true; renderForm(); }
@@ -423,7 +586,7 @@ document.addEventListener("click", (e) => {
   else if (t.dataset.act === "tocheck") {
     const L = DATA.listings.find((x) => x.id === t.dataset.id);
     state.checkText = `${L.district} ${L.room_type} ${L.ping}坪 屋齡${L.age}年 ${+L.elevator ? "有電梯" : "無電梯"} ${+L.rooftop_addition ? "頂樓加蓋 " : ""}共${L.households}戶 ${L.kind === "rent" ? `月租 ${L.rent}元` : `總價 ${L.price / 10000}萬`}`;
-    state.sample = null; render(); document.getElementById("check").scrollIntoView(); return;
+    state.sample = null; state.tool = "check"; go("tools"); return;
   }
   else if (t.dataset.sample) { state.sample = t.dataset.sample; state.checkText = SAMPLES[t.dataset.sample]; }
   else return;
@@ -450,18 +613,5 @@ document.addEventListener("input", (e) => {
   }, 500);
 });
 
-renderForm();
-render();
-
-// 導覽列標示目前章節
-const links = [...document.querySelectorAll("nav.top a")];
-const spy = new IntersectionObserver((entries) => {
-  for (const en of entries) if (en.isIntersecting) {
-    links.forEach((l) => l.setAttribute("aria-current", l.getAttribute("href") === `#${en.target.id}` ? "true" : "false"));
-    const on = links.find((l) => l.getAttribute("aria-current") === "true");
-    if (on) on.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }
-}, { rootMargin: "-45% 0px -50% 0px" });
-document.querySelectorAll("main section").forEach((sec) => spy.observe(sec));
-// 內容是動態產生的，載入時若網址帶 #錨點，等畫面畫完再捲過去
-if (location.hash) requestAnimationFrame(() => document.querySelector(location.hash)?.scrollIntoView());
+if (!location.hash) history.replaceState(null, "", "#/start");
+route();

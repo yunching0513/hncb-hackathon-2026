@@ -32,52 +32,74 @@
   <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M3 6h18v4h-2v4h2v4H3v-4h2v-4H3z"/><path d="M9 6v12"/></symbol>
   <symbol id="i-building" viewBox="0 0 24 24"><path d="M5 21V3h14v18"/><path d="M3 21h18"/><path d="M9 7h2"/><path d="M13 7h2"/><path d="M9 11h2"/><path d="M13 11h2"/><path d="M9 15h2"/><path d="M13 15h2"/></symbol>
   <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 3h18v18H3z"/><path d="M9 3v18"/><path d="M15 3v18"/><path d="M3 12h6"/><path d="M15 9h6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4"/><path d="M10 6l-6 6 6 6"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M4 12h16"/><path d="M14 6l6 6-6 6"/></symbol>
+  <symbol id="i-people" viewBox="0 0 24 24"><path d="M5 7h4v4H5z"/><path d="M15 7h4v4h-4z"/><path d="M3 21v-6h8v6"/><path d="M13 21v-6h8v6"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><path d="M3 5h18v16H3z"/><path d="M3 10h18"/><path d="M8 3v4"/><path d="M16 3v4"/></symbol>
+  <symbol id="i-coin" viewBox="0 0 24 24"><path d="M3 6h18v12H3z"/><path d="M8 10l4 4 4-4"/><path d="M12 14v3"/><path d="M9 14h6"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><path d="M5 11h14v10H5z"/><path d="M8 11V5h8v6"/><path d="M12 15v2"/></symbol>
+  <symbol id="i-tools" viewBox="0 0 24 24"><path d="M4 20l9-9"/><path d="M13 11l3-3 4 4-3 3z"/><path d="M4 4h6v6H4z"/></symbol>
   <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/><path d="M8 4v4"/><path d="M15 10v4"/><path d="M11 16v4"/></symbol>
 </svg>
 
-<header class="band hero">
-  <div class="hero-in">
-    <div class="hero-title">
-      <div class="kicker">黑客松概念原型・居住×金融</div>
-      <h1>居住安心導航</h1>
-      <p class="lede">不是幫你借到最多的錢，而是幫你住得穩、住得起。</p>
-      <p class="hero-note">把租屋、租金補貼、社宅、存頭期款、房貸、找房與社區修繕排成同一條路線；負擔過重時，系統主動踩煞車。</p>
+<header class="appbar"><div class="appbar-in">
+  <a class="brand" href="#/start"><span class="brand-mark"><svg class="icon"><use href="#i-home"/></svg></span>居住安心導航</a>
+  <button class="appbar-btn" data-go="link" id="editBtn" hidden><svg class="icon"><use href="#i-edit"/></svg>修改資料</button>
+</div></header>
+
+<main id="app">
+  <section class="screen" data-screen="start" id="scrStart">
+    <div class="band start">
+      <div class="start-in">
+        <div class="kicker">黑客松概念原型・居住×金融</div>
+        <h1>住得穩，<br>住得起。</h1>
+        <p class="lede">回答幾個問題，拿到你的居住路線：該租多少、每月存多少、何時買得起，還有通勤範圍內的物件。</p>
+        <ul class="gets">
+          <li><span class="gi"><svg class="icon"><use href="#i-route"/></svg></span><span><b>居住路線</b>從租屋到成家，現在在哪一站</span></li>
+          <li><span class="gi"><svg class="icon"><use href="#i-brake"/></svg></span><span><b>安心煞車</b>不是能借多少，是借多少才住得穩</span></li>
+          <li><span class="gi"><svg class="icon"><use href="#i-map"/></svg></span><span><b>找房地圖</b>通勤範圍內、付得起的物件</span></li>
+        </ul>
+        <button class="btn big" data-go="link">開始，約1分鐘<svg class="icon inv"><use href="#i-next"/></svg></button>
+        <p class="start-privacy"><svg class="icon"><use href="#i-lock"/></svg>所有資料只在你的手機裡計算，不會上傳。</p>
+      </div>
     </div>
-    <div class="hero-side">
-      <div class="pick">選一位Demo人物，或調整成你自己的條件</div>
+    <div class="start-demo">
+      <h2>或先看示範人物</h2>
       <div class="tickets" id="tickets"></div>
-      <details class="edit" id="edit"><summary><svg class="icon"><use href="#i-edit"/></svg>調整條件</summary><form class="form" id="form" onsubmit="return false"></form></details>
     </div>
-  </div>
-</header>
+  </section>
 
-<nav class="top" aria-label="章節"><div class="in">
-  <a href="#route"><svg class="icon"><use href="#i-route"/></svg>居住路線圖</a>
-  <a href="#brake"><svg class="icon"><use href="#i-brake"/></svg>安心煞車</a>
-  <a href="#game"><svg class="icon"><use href="#i-score"/></svg>安心養成</a>
-  <a href="#listings"><svg class="icon"><use href="#i-building"/></svg>物件推薦</a>
-  <a href="#map"><svg class="icon"><use href="#i-map"/></svg>物件地圖</a>
-  <a href="#check"><svg class="icon"><use href="#i-check"/></svg>物件健檢</a>
-  <a href="#repair"><svg class="icon"><use href="#i-repair"/></svg>社區修繕</a>
-</div></nav>
+  <section class="screen" data-screen="link" id="scrLink"></section>
+  <section class="screen" data-screen="ask" id="scrAsk"></section>
 
-<main class="page">
-  <section id="route" class="frame"></section>
-  <section id="brake" class="frame"></section>
-  <section id="game" class="frame"></section>
-  <section id="listings" class="frame"></section>
-  <section id="map" class="frame"></section>
-  <section id="check" class="frame"></section>
-  <section id="repair" class="frame"></section>
+  <section class="screen" data-screen="route">
+    <div class="page"><section id="route" class="frame"></section><section id="brake" class="frame"></section>
+      <details class="edit-adv"><summary><svg class="icon"><use href="#i-edit"/></svg>進階：直接輸入精確數字</summary><form class="form" id="form" onsubmit="return false"></form></details>
+    </div>
+  </section>
+  <section class="screen" data-screen="map"><div class="page"><section id="map" class="frame"></section></div></section>
+  <section class="screen" data-screen="game"><div class="page"><section id="game" class="frame"></section></div></section>
+  <section class="screen" data-screen="tools"><div class="page">
+    <div class="seg tool-seg" id="toolSeg"></div>
+    <section id="check" class="frame"></section><section id="repair" class="frame"></section>
+  </div></section>
 
-  <footer class="tribute">
+  <footer class="tribute" id="tribute">
     <div class="t1">致敬：HfG Ulm（1953–1968）</div>
     <div class="t2">
       <p>本頁的版式取法烏爾姆設計學院：1953年由Inge Aicher-Scholl、Otl Aicher與Max Bill創立，主張系統優先於單件、色彩依功能分類。也向Tomás Maldonado與Hans Gugelot致意。只借用原則，所有圖示從零設計，不重製任何作品。地圖底圖為內政部國土測繪中心臺灣通用電子地圖，以Leaflet（BSD-2授權）呈現；行政區界來自內政部1:1萬行政區界，經taiwan-atlas（MIT授權）轉換並簡化。</p>
-      <p>本頁是2026臺大×華南金融科技黑客松的參賽概念原型，<b>不是華南銀行的官方服務</b>，也不代表華南銀行立場。政策規則依主管機關公告與報導整理；標示「示意」的金額與行情尚待更新；物件全部是模擬資料。試算結果是建議，不是核貸承諾。所有資料只在你的瀏覽器裡計算，不會上傳。</p>
+      <p>本頁是2026臺大×華南金融科技黑客松的參賽概念原型，<b>不是華南銀行的官方服務</b>，也不代表華南銀行立場。政策規則依主管機關公告與報導整理；標示「示意」的金額與行情尚待更新；物件與「授權帶入」的帳戶資料全部是模擬資料。試算結果是建議，不是核貸承諾。所有資料只在你的瀏覽器裡計算，不會上傳。</p>
     </div>
   </footer>
 </main>
+
+<nav class="tabbar" id="tabbar" aria-label="結果分頁" hidden>
+  <a href="#/route" data-tab="route"><svg class="icon"><use href="#i-route"/></svg><span>路線</span></a>
+  <a href="#/map" data-tab="map"><svg class="icon"><use href="#i-map"/></svg><span>找房</span></a>
+  <a href="#/game" data-tab="game"><svg class="icon"><use href="#i-score"/></svg><span>養成</span></a>
+  <a href="#/tools" data-tab="tools"><svg class="icon"><use href="#i-tools"/></svg><span>工具</span></a>
+</nav>
+
 <script type="module" src="app.js"></script>
 </body>
 </html>
