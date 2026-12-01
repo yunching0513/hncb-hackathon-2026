@@ -33,8 +33,9 @@ const flag = (t) => `<div class="flag">${ic("alert")}<span>${t}</span></div>`;
 
 // ---------- 人物票卡與表單 ----------
 function renderTickets() {
-  $("#tickets").innerHTML = PERSONAS.map((x) =>
-    `<button class="ticket" data-persona="${x.id}" aria-pressed="${state.persona === x.id}"><span><b>${x.label}</b><span>${x.sub}</span></span><span class="go">看結果${ic("next")}</span></button>`).join("");
+  const stories = ["先把租屋生活過穩，再想下一步。", "兩個人的未來，從一起規劃開始。", "想有自己的家，也想保留生活餘裕。"];
+  $("#tickets").innerHTML = PERSONAS.map((x, i) =>
+    `<button class="ticket persona-${x.id}" data-persona="${x.id}"><span class="ticket-top"><span class="persona-icon">${ic(i === 1 ? "people" : i === 2 ? "key" : "home")}</span><span class="ticket-index">示範人物 / 0${i + 1}</span></span><span class="ticket-person"><b>${x.label}</b><span>${x.sub}</span></span><span class="ticket-story">${stories[i]}</span><span class="ticket-stats"><span>每月家戶收入<b>${wan(x.p.householdIncome)}</b></span><span>目前存款<b>${wan(x.p.savings)}</b></span></span><span class="go">探索這條路線${ic("next")}</span></button>`).join("");
 }
 
 const FIELDS = [
@@ -106,14 +107,15 @@ function renderLink() {
   box.innerHTML = `<div class="flow">
     <div class="flow-top"><button class="iconbtn" data-go="start" aria-label="回開始頁">${ic("back")}</button></div>
     <span class="gi big">${ic("key")}</span>
-    <h2 class="q">要不要直接帶入你的帳戶資料？</h2>
-    <p class="why">少答3題，只要確認就好。</p>
+    <div class="eyebrow">開始規劃 / 選擇輸入方式</div>
+    <h2 class="q">先從了解你的生活開始。</h2>
+    <p class="why">自己回答幾個問題，或體驗模擬帳戶帶入，少答3題。</p>
     <div class="consent">
       <div><b>會帶入</b><ul><li>近6個月平均薪轉收入</li><li>存款餘額</li><li>每月貸款金額</li></ul></div>
       <div><b>不會帶入</b><ul><li>交易明細</li><li>其他銀行的帳戶</li></ul></div>
     </div>
-    <button class="btn big" data-act="link">授權帶入${ic("next")}</button>
-    <button class="btn ghost wide" data-act="nolink">我自己選</button>
+    <button class="btn big" data-act="nolink">自己填寫，開始規劃${ic("next")}</button>
+    <button class="btn ghost wide" data-act="link">體驗模擬帳戶帶入</button>
     ${note("原型示範：授權流程與帳戶資料都是模擬的。")}</div>`;
 }
 
@@ -208,7 +210,7 @@ function renderRoute(p, card, g) {
       <div class="split-bar">${parts.map(([k, v, c]) => `<span style="width:${(v / tot) * 100}%;background:${c}" title="${k}${fmt(v)}元"></span>`).join("")}</div>
       <div class="split-legend">${parts.map(([k, v, c, i]) => `<div><i style="background:${c}"></i><span>${k}</span><b>${fmt(v)}元</b></div>`).join("")}</div>
       ${over ? flag(`你現在月租${fmt(p.currentRent)}元，比安心上限多${fmt(p.currentRent - a.affordableRent)}元。`) : ""}</div>`;
-  $("#route").innerHTML = `${head("你的居住路線", "route", ["id"])}
+  $("#route").innerHTML = `<div class="result-intro"><span class="eyebrow">YOUR HOUSING JOURNEY</span><span class="result-badge">${state.persona ? "示範人物 · 模擬資料" : state.linked ? "含模擬帳戶資料 · 區間試算" : "依輸入資料試算"}</span></div>${head("你的居住路線", "route", [])}
     <div class="muted">${p.name}的建議</div><div class="verdict">${card.verdict}</div>
     ${split}
     <div class="route">${routeSVG(p, g, card)}</div>
@@ -218,6 +220,7 @@ function renderRoute(p, card, g) {
       <div class="metric"><div class="k">安心房貸額度</div><div class="v">${wan(a.safeLoan)}</div></div>
       <div class="metric"><div class="k">存到頭期款</div><div class="v">${years === 0 ? "已足夠" : years === null ? "無法估算" : `約${years}年`}</div></div>
     </div>
+    <div class="next-step"><div>${ic("map")}<span><b>有了預算，看看下一站在哪裡。</b><small>依你的負擔能力與通勤，探索模擬物件。</small></span></div><button class="btn" data-go="map">看看合適的房子${ic("next")}</button></div>
     <h3 class="sub">可以申請的政策</h3>
     <div class="grid2">${program(card.rent, rentExtra)}${program(card.youth, youthExtra)}</div>
     <details class="more"><summary>${ic("info")}給你的完整說明</summary>${explain}${note("部分金額為示意值；說明文字由規則引擎產生，正式版由Amazon Bedrock改寫成白話。")}</details>
@@ -516,6 +519,7 @@ function render() {
   document.querySelectorAll(".screen").forEach((el) => (el.hidden = el.dataset.screen !== scr));
   const result = ["route", "map", "game", "tools"].includes(scr);
   $("#tabbar").hidden = !result; $("#editBtn").hidden = !result; document.body.classList.toggle("has-tabs", result);
+  document.body.dataset.screen = scr;
   $("#tribute").hidden = !(result || scr === "start");
   document.querySelectorAll("#tabbar a").forEach((x) => x.setAttribute("aria-current", x.dataset.tab === scr ? "page" : "false"));
   if (scr === "start") renderTickets();
@@ -543,6 +547,10 @@ function route() {
   if (ok === "map" && prev !== "map") fitKey = "";
   if (ok !== "link" && state.linkPhase === "loading") state.linkPhase = "ask";
   render(); if (prev !== ok || ok === "ask") window.scrollTo(0, 0);
+  if (prev !== ok || ok === "ask") {
+    const title = document.querySelector(`.screen[data-screen="${ok}"] h1, .screen[data-screen="${ok}"] h2`);
+    if (title) { title.tabIndex = -1; title.focus({ preventScroll: true }); }
+  }
   if (ok === "map" && LM) setTimeout(() => LM && LM.invalidateSize(), 50);
 }
 window.addEventListener("hashchange", route);
@@ -553,16 +561,18 @@ document.addEventListener("keydown", (e) => {
   if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); selectPin(g.dataset.pin); document.querySelector(`[data-pin="${g.dataset.pin}"]`)?.focus(); }
 });
 document.addEventListener("click", (e) => {
+  if (e.target.closest(".skip-link")) { e.preventDefault(); $("#app").focus(); return; }
   const g = e.target.closest("[data-pin]");
   if (g) { selectPin(g.dataset.pin); return; }
   const wp = e.target.closest("path[data-work]");
   const t = wp || e.target.closest("button");
   if (!t) return;
   const ds = t.dataset;
+  if (ds.act === "examples") { $("#examples").scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" }); return; }
   if (ds.go) { if (ds.go === "link") { state.linkPhase = "ask"; } go(ds.go); return; }
   if (ds.act === "link") { state.linkPhase = "loading"; render(); setTimeout(() => { if (state.linkPhase === "loading") { state.linkPhase = "done"; render(); } }, 1400); return; }
-  if (ds.act === "linkOk") { Object.assign(state.profile, MOCK_ACCOUNT, { householdIncome: null, name: "你" }); state.linked = true; state.persona = null; go("ask", 0); return; }
-  if (ds.act === "linkNo" || ds.act === "nolink") { state.linked = false; state.profile.name = "你"; state.persona = null; go("ask", 0); return; }
+  if (ds.act === "linkOk") { Object.assign(state.profile, MOCK_ACCOUNT, { householdIncome: null, name: "你" }); state.ans = {}; state.linked = true; state.persona = null; go("ask", 0); return; }
+  if (ds.act === "linkNo" || ds.act === "nolink") { state.ans = {}; state.linked = false; state.profile.name = "你"; state.persona = null; go("ask", 0); return; }
   if (ds.act === "linkBack") { state.linkPhase = "ask"; render(); return; }
   if (ds.act === "qBack") { if (state.q > 0) go("ask", state.q - 1); else go("link"); return; }
   if (ds.act === "qSkip") { nextQ(); return; }
@@ -615,3 +625,4 @@ document.addEventListener("input", (e) => {
 
 if (!location.hash) history.replaceState(null, "", "#/start");
 route();
+
