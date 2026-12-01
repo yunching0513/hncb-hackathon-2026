@@ -189,14 +189,78 @@ function renderListings(p, a) {
 
 
 // ---------- 物件地圖 ----------
-function renderMap(p, a) {
-  const kind = state.mapKind;
-  const recs = E.recommend(p, kind, 10, a);
-  const rank = Object.fromEntries(recs.map((c, i) => [c.listing.id, i + 1]));
-  if (!recs.some((c) => c.listing.id === state.sel)) state.sel = recs[0]?.listing.id ?? null;
-  const all = DATA.listings.filter((L) => L.kind === kind);
-  const near = (d) => { const m = E.ctx.commute(d, p.workDistrict); return m !== null && m <= p.maxCommute; };
-  const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+// 底圖：內政部國土測繪中心通用版電子地圖（WMTS）。圖磚載不到時（例如在不允許外部圖片的環境）退回自繪SVG地圖。
+const TILE_URL = "https://wmts.nlsc.gov.tw/wmts/EMAP/default/GoogleMapsCompatible/{z}/{y}/{x}";
+const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+const toLL = ([x, y]) => { const [x0, y0, x1, y1] = GEO.bbox; return [y1 - (y / GEO.H) * (y1 - y0), x0 + (x / GEO.W) * (x1 - x0)]; };
+const ringsLL = (d) => d.split("Z").filter(Boolean).map((r) => r.slice(1).split("L").map((pt) => toLL(pt.split(" ").map(Number))));
+let tileState = window.L ? "pending" : "fail", LM = null, LG = null, fitKey = "", placePins = () => {};
+
+function mapFallback() {
+  if (tileState === "fail") return;
+  tileState = "fail";
+  if (LM) { LM.remove(); LM = null; }
+  const y = window.scrollY; render(); window.scrollTo(0, y);
+}
+
+function leafletMap(p, kind, recs, rank, all, near) {
+  const box = $("#mapCanvas");
+  if (!LM) {
+    box.innerHTML = ""; box.classList.add("leaf");
+    LM = L.map(box, { zoomSnap: 0.5, scrollWheelZoom: false, dragging: !L.Browser.mobile, minZoom: 10, maxZoom: 18 });
+    LM.attributionControl.setPrefix(false);
+    L.control.scale({ imperial: false, position: "bottomleft" }).addTo(LM);
+    const tiles = L.tileLayer(TILE_URL, {
+      maxZoom: 18,
+      attribution: '底圖：<a href="https://maps.nlsc.gov.tw/" target="_blank" rel="noopener">內政部國土測繪中心</a>｜行政區界：內政部（taiwan-atlas，MIT）',
+    }).addTo(LM);
+    let errs = 0;
+    tiles.on("tileload", () => { tileState = "ok"; });
+    tiles.on("tileerror", () => { if (tileState !== "ok" && ++errs >= 3) mapFallback(); });
+    setTimeout(() => { if (tileState === "pending") mapFallback(); }, 8000);
+    LG = { dist: L.layerGroup().addTo(LM), pins: L.layerGroup().addTo(LM) };
+    LM.on("zoomend", () => placePins());
+  }
+  LG.dist.clearLayers(); LG.pins.clearLayers();
+  for (const D of GEO.districts.filter((x) => x.used)) {
+    const w = D.name === p.workDistrict, n = near(D.name);
+    L.polygon(ringsLL(D.d), {
+      interactive: false, color: w ? "#24323f" : n ? "#2f7d2b" : "#55606b", weight: w ? 2.5 : 1.2, dashArray: n || w ? null : "4 4",
+      fillColor: "#4cb648", fillOpacity: w ? 0.38 : n ? 0.12 : 0,
+    }).addTo(LG.dist);
+    if (w) L.marker(toLL([D.cx, D.cy]), { interactive: false, keyboard: false, icon: L.divIcon({ className: "lf-work", html: `<span>工作地・${D.name}</span>`, iconSize: null }) }).addTo(LG.dist);
+  }
+  for (const Lx of all) if (!rank[Lx.id]) L.marker(toLL(GEO.pos[Lx.id]), { keyboard: false, title: `${Lx.title}：不符合安心線或通勤條件`, icon: L.divIcon({ className: "lf-miss", iconSize: [12, 12] }) }).addTo(LG.pins);
+  placePins = () => {
+    LG.pins.eachLayer((m) => m.options.rec && LG.pins.removeLayer(m));
+    // 在目前縮放層級的螢幕座標中把推薦標記互相推開，再拉細線指回原位
+    const P = recs.map((c) => ({ c, o: LM.latLngToLayerPoint(toLL(GEO.pos[c.listing.id])) }));
+    P.forEach((q) => (q.p = q.o.clone()));
+    for (let it = 0; it < 40; it++) for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
+      const A = P[i].p, B = P[j].p; let dx = B.x - A.x, dy = B.y - A.y; const d = Math.hypot(dx, dy) || 0.01;
+      if (d < 32) { const m = (32 - d) / 2; dx /= d; dy /= d; A.x -= dx * m; A.y -= dy * m; B.x += dx * m; B.y += dy * m; }
+    }
+    for (const { c, o, p: q } of P) {
+      const id = c.listing.id, on = id === state.sel, s = on ? 34 : 26, at = LM.layerPointToLatLng(q);
+      if (o.distanceTo(q) > 6) L.polyline([LM.layerPointToLatLng(o), at], { rec: true, interactive: false, color: "#24323f", weight: 1.5 }).addTo(LG.pins);
+      L.marker(at, {
+        rec: true, title: `第${rank[id]}名：${c.listing.title}`, alt: `第${rank[id]}名`, zIndexOffset: on ? 1000 : 100 - rank[id],
+        icon: L.divIcon({ className: `lf-pin${on ? " on" : ""}`, html: `<span>${rank[id]}</span>`, iconSize: [s, s] }),
+      }).on("click", () => selectPin(id)).addTo(LG.pins);
+    }
+  };
+  const key = kind + "|" + p.workDistrict + "|" + recs.map((c) => c.listing.id).join(",");
+  if (key !== fitKey) {
+    fitKey = key;
+    const pts = (recs.length ? recs.map((c) => c.listing) : all).map((Lx) => toLL(GEO.pos[Lx.id]));
+    const work = GEO.districts.find((D) => D.name === p.workDistrict); if (work) pts.push(toLL([work.cx, work.cy]));
+    LM.fitBounds(pts, { padding: [36, 36], maxZoom: 14, animate: false });
+  }
+  placePins();
+  setTimeout(() => LM && LM.invalidateSize(), 0);
+}
+
+function svgMap(p, kind, recs, rank, all, near) {
   // 依推薦物件與工作地自動縮放視窗，維持原圖長寬比
   const work = GEO.districts.find((D) => D.name === p.workDistrict);
   const pts = (recs.length ? recs.map((c) => c.listing) : all).map((L) => GEO.pos[L.id]).concat(work ? [[work.cx, work.cy]] : []);
@@ -238,24 +302,40 @@ function renderMap(p, a) {
   svg += `<rect x="${bx - 10 * k}" y="${by - 26 * k}" width="${bar + 20 * k}" height="${40 * k}" fill="#ffffff" stroke="#24323f" stroke-width="${1.5 * k}"/><rect x="${bx}" y="${by}" width="${bar}" height="${7 * k}" fill="#24323f"/><rect x="${bx + bar / 2}" y="${by}" width="${bar / 2}" height="${7 * k}" fill="#ffffff" stroke="#24323f" stroke-width="${2 * k}"/>
     <text x="${bx}" y="${by - 7 * k}" font-size="${fs}" fill="#24323f">0</text><text x="${bx + bar}" y="${by - 7 * k}" font-size="${fs}" text-anchor="end" fill="#24323f">${km}公里</text>
     <g transform="translate(${vx + vw - 34 * k} ${vy + 22 * k}) scale(${k})"><path d="M0 40V0M-12 12L0 0l12 12" stroke="#24323f" stroke-width="3" fill="none" stroke-linecap="square"/><text x="0" y="64" text-anchor="middle" font-size="18" font-weight="700" fill="#24323f">N</text></g></svg>`;
+  return svg;
+}
+
+function renderMap(p, a) {
+  const kind = state.mapKind;
+  const recs = E.recommend(p, kind, 10, a);
+  const rank = Object.fromEntries(recs.map((c, i) => [c.listing.id, i + 1]));
+  if (!recs.some((c) => c.listing.id === state.sel)) state.sel = recs[0]?.listing.id ?? null;
+  const all = DATA.listings.filter((Lx) => Lx.kind === kind);
+  const near = (d) => { const m = E.ctx.commute(d, p.workDistrict); return m !== null && m <= p.maxCommute; };
+  const live = tileState !== "fail";
+  if (!$("#mapCanvas")) {
+    $("#map").innerHTML = `${head("物件地圖", "map", ["move", "id"])}
+      <p class="lede" style="font-size:18px" id="mapLede"></p><div id="mapSeg"></div>
+      <div class="mapwrap"><div class="mapfig" id="mapCanvas"></div><div id="mapPanel"></div></div><div id="mapNote"></div>`;
+  }
+  $("#mapLede").textContent = `綠色是${p.workDistrict}和通勤${p.maxCommute}分鐘內的行政區；深色方塊是推薦物件，數字是名次，點一下看推薦理由。${live ? "地圖可以縮放，用＋－按鈕或雙指。" : ""}`;
+  $("#mapSeg").innerHTML = `<div class="seg" style="margin-top:16px"><button data-mapkind="rent" aria-pressed="${kind === "rent"}">租屋</button><button data-mapkind="sale" aria-pressed="${kind === "sale"}">購屋</button></div>`;
+  if (live) leafletMap(p, kind, recs, rank, all, near);
+  else { $("#mapCanvas").classList.remove("leaf"); $("#mapCanvas").innerHTML = svgMap(p, kind, recs, rank, all, near); }
   const sel = recs.find((c) => c.listing.id === state.sel);
   const detail = sel ? `<div class="card" style="margin-top:16px"><div class="card-top"><span class="rank">${rank[sel.listing.id]}</span><span class="muted">${sel.listing.district}・${sel.listing.ping}坪・屋齡${sel.listing.age}年</span></div>
       <h3>${sel.listing.title}</h3><div class="price">${kind === "rent" ? `${fmt(sel.listing.rent)}元/月` : `總價${wan(sel.listing.price)}`}</div>
       <ul>${sel.reasons.map((r) => `<li>${r}</li>`).join("")}</ul>${sel.flags.map(flag).join("")}
       <button class="btn ghost" data-act="tocheck" data-id="${sel.listing.id}" style="margin-top:10px">用物件健檢看詳細</button></div>` : "";
-  $("#map").innerHTML = `${head("物件地圖", "map", ["move", "id"])}
-    <p class="lede" style="font-size:18px">綠色是${p.workDistrict}和通勤${p.maxCommute}分鐘內的行政區；深色方塊是推薦物件，數字是名次，點一下看推薦理由。</p>
-    <div class="seg" style="margin-top:16px"><button data-mapkind="rent" aria-pressed="${kind === "rent"}">租屋</button><button data-mapkind="sale" aria-pressed="${kind === "sale"}">購屋</button></div>
-    <div class="mapwrap"><div class="mapfig">${svg}</div>
-      <div><div class="legend">
-        <span><i style="background:var(--green)"></i>工作地點：${p.workDistrict}</span>
-        <span><i style="background:#e3f3e2"></i>通勤${p.maxCommute}分鐘內</span>
+  $("#mapPanel").innerHTML = `<div class="legend">
+        <span><i style="background:${live ? "rgba(76,182,72,.45)" : "var(--green)"}"></i>工作地點：${p.workDistrict}</span>
+        <span><i style="background:${live ? "rgba(76,182,72,.15)" : "#e3f3e2"}"></i>通勤${p.maxCommute}分鐘內</span>
         <span><i style="background:var(--deep)"></i>推薦物件（數字＝名次）</span>
         <span><i style="background:#fff;border-color:var(--muted);width:12px;height:12px"></i>超過安心線或通勤上限</span></div>
-        ${recs.length ? `<ol class="reclist">${recs.map((c, i) => `<li><button data-sel="${c.listing.id}" aria-pressed="${c.listing.id === state.sel}"><span class="rank">${i + 1}</span><span>${c.listing.title.replace("【模擬】", "")}<br><span class="muted">${c.listing.district}・${c.commute ?? "-"}分鐘</span></span><span class="p">${kind === "rent" ? `${fmt(c.listing.rent)}元` : wan(c.listing.price)}</span></button></li>`).join("")}</ol>`
-          : `<div class="card">沒有符合條件的${kind === "sale" ? "購屋" : "租屋"}物件。購屋物件常因壓力情境月付超過安心線被篩掉，這正是煞車在作用。</div>`}
-        ${detail}</div></div>
-    ${note("物件皆為模擬資料，地圖上的位置是行政區內的示意位置，不是實際地址。行政區界：內政部（taiwan-atlas，MIT授權）。")}`;
+      ${recs.length ? `<ol class="reclist">${recs.map((c, i) => `<li><button data-sel="${c.listing.id}" aria-pressed="${c.listing.id === state.sel}"><span class="rank">${i + 1}</span><span>${c.listing.title.replace("【模擬】", "")}<br><span class="muted">${c.listing.district}・${c.commute ?? "-"}分鐘</span></span><span class="p">${kind === "rent" ? `${fmt(c.listing.rent)}元` : wan(c.listing.price)}</span></button></li>`).join("")}</ol>`
+        : `<div class="card">沒有符合條件的${kind === "sale" ? "購屋" : "租屋"}物件。購屋物件常因壓力情境月付超過安心線被篩掉，這正是煞車在作用。</div>`}
+      ${detail}`;
+  $("#mapNote").innerHTML = note(`物件皆為模擬資料，地圖上的位置是行政區內的示意位置，不是實際地址。${live ? "底圖：內政部國土測繪中心臺灣通用電子地圖。" : ""}行政區界：內政部（taiwan-atlas，MIT授權）。`);
 }
 
 // ---------- 5. 物件健檢 ----------

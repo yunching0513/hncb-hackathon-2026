@@ -26,6 +26,7 @@ python3 -m http.server 8000
 
 ## 資料與授權
 
+- 底圖：內政部國土測繪中心臺灣通用電子地圖（WMTS），以 [Leaflet](https://leafletjs.com/)（BSD-2授權，放在 `vendor/`）呈現；圖磚載不到時自動改用自繪SVG地圖。
 - 行政區界：內政部1:1萬行政區界，經 [taiwan-atlas](https://github.com/dkaoster/taiwan-atlas)（MIT授權）轉換並簡化。
 - 政策參數（青安3.0、300億租金補貼等）依公開資訊整理，未完全查證者標為「示意」。
 - 物件、行情、通勤時間皆為模擬資料。

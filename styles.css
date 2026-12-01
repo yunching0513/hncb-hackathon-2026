@@ -173,9 +173,22 @@ textarea{width:100%;min-height:80px}
 .tribute .t2{grid-column:5 / span 8}
 
 /* 物件地圖 */
+.mapfig.leaf{height:640px;background:#eef1f3}
+.mapfig.leaf .leaflet-tile-pane{filter:grayscale(1) contrast(1.02) brightness(1.06)}
+.leaflet-container{font-family:"Inter","Noto Sans TC",sans-serif;font-size:13px}
+.leaflet-bar{border:2px solid var(--deep)!important;border-radius:0!important;box-shadow:none!important}
+.leaflet-bar a{border-radius:0!important;color:var(--deep);width:36px!important;height:36px!important;line-height:34px!important;font-size:20px!important}
+.leaflet-control-attribution{background:rgba(255,255,255,.9)!important;color:var(--deep)}
+.leaflet-control-scale-line{border-color:var(--deep);color:var(--deep);background:rgba(255,255,255,.85)}
+.lf-pin{background:var(--deep);border:3px solid var(--deep);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;box-sizing:border-box;cursor:pointer}
+.lf-pin.on{background:var(--skyblue);color:var(--deep);font-size:17px}
+.lf-pin:focus-visible{outline:3px solid var(--blueink);outline-offset:2px}
+.lf-miss{background:#fff;border:2px solid var(--muted);box-sizing:border-box}
+.lf-work span{display:inline-block;transform:translate(-50%,-50%);white-space:nowrap;background:var(--green);color:var(--deep);font-weight:700;font-size:14px;padding:3px 8px;border:2px solid var(--deep)}
+
 .mapwrap{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:var(--space-3);align-items:start}
 .mapfig{border:2px solid var(--deep);background:var(--white);position:relative}
-.mapfig svg{display:block;width:100%;height:auto}
+.mapfig > svg{display:block;width:100%;height:auto}
 .mapfig .dist{stroke:#9aa5af;stroke-width:1;fill:#f7f9fa}
 .mapfig .dist.data{fill:#ffffff;stroke:#6d7883}
 .mapfig .dist.near{fill:#e3f3e2}
@@ -194,6 +207,7 @@ textarea{width:100%;min-height:80px}
 .reclist .p{font-weight:700;white-space:nowrap}
 @media (max-width:860px){
   .mapwrap{grid-template-columns:1fr}
+  .mapfig.leaf{height:440px}
 }
 @media (max-width:860px){
   .hero-title,.hero-side{grid-column:1 / -1}
