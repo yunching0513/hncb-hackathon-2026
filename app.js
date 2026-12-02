@@ -427,6 +427,7 @@ function renderDash() {
   const p = state.profile, card = E.pathCard(p), g = E.game(p), t = state.tab;
   $("#dashTabs").innerHTML = TABS.map(([k, l, i]) => `<button data-tab="${k}" aria-pressed="${t === k}">${ic(i)}<span>${l}</span></button>`).join("");
   document.querySelectorAll(".pane").forEach((el) => (el.hidden = el.dataset.pane !== t));
+  $("#guide").innerHTML = guide(t, p, card, g);
   if (t === "route") { renderRoute(p, card, g); renderBrake(p, card); }
   else if (t === "map") renderMap(p, card.a);
   else if (t === "policies") renderPolicies(p, card);
@@ -446,7 +447,7 @@ function render() {
   renderChat(); renderDash();
   const last = [...state.chat].reverse().find((m) => m.who === "bot");
   $("#fabText").textContent = last ? last.plain : "";
-  $("#fabImg").src = `assets/tantan-${state.mood}.png`;
+  $("#fabImg").src = anim(state.mood);
 }
 function setTab(tab) {
   state.tab = tab; if (tab === "map") fitKey = "";
@@ -475,6 +476,8 @@ function bot(html, { mood = "idle", chips = null, card = null } = {}) {
 }
 function me(text) { state.chat.push({ who: "me", html: esc2(text), plain: text }); }
 const chip = (label, act, extra = "") => ({ label, act, extra });
+const MOOD_ZH = { idle: "陪你想", happy: "開心", worried: "有點擔心", brake: "踩煞車中" };
+const anim = (mood) => `assets/tantan-${mood}.${reduceMotion() ? "png" : "webp"}`;
 
 function renderChat() {
   const box = $("#msgs");
@@ -483,8 +486,9 @@ function renderChat() {
         <div class="bubble">${m.html}${m.card || ""}</div></div>`
     : `<div class="msg me"><div class="bubble">${m.html}</div></div>`).join("") + (state.typing ? `<div class="msg bot"><img src="assets/tantan-idle.png" alt="" class="av"><div class="bubble typing"><span></span><span></span><span></span></div></div>` : "");
   $("#chatChips").innerHTML = state.typing ? "" : state.chips.map((c, i) => `<button class="qchip" data-chip="${i}">${c.label}</button>`).join("");
-  $("#chatHeadImg").src = `assets/tantan-${state.mood}.png`;
-  $("#chatMood").textContent = { idle: "陪你想", happy: "開心", worried: "有點擔心", brake: "踩煞車中" }[state.mood];
+  const hi = $("#chatHeadImg"), want = anim(state.mood);
+  if (!hi.src.endsWith(want)) { hi.src = want; hi.classList.remove("react"); void hi.offsetWidth; hi.classList.add("react"); }
+  $("#chatMood").textContent = MOOD_ZH[state.mood];
   requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
 }
 // 模擬打字延遲，讓對話有節奏
@@ -736,12 +740,52 @@ function handleChip(c) {
   });
 }
 function demoPick() { bot("選一位示範人物：", { chips: PERSONAS.map((x) => chip(`${x.label}（${x.sub}）`, "persona", x.id)) }); }
+const INTRO_CARD = () => `<div class="intro-card"><img src="${anim("happy")}" alt="探探：屋形駕駛艙、方形輪子的小探勘車" width="200" height="200"><div><div class="intro-kicker">居住安心助手</div><div class="intro-name">探探</div><div class="intro-tags"><span>天線：查行情</span><span>警示燈：超過安心線</span><span>煞車：不讓你借過頭</span></div></div></div>`;
 function reset() {
-  Object.assign(state, { profile: E.defaultProfile({ name: "你" }), chat: [], filled: new Set(), pending: null, done: false, linked: false, whatIf: null, view: "chat", tab: "route", event: null, choseSafe: false });
-  bot("嗨，我是<b>探探</b>，你的居住安心助手。<br>回答幾個問題，我會幫你算出：租多少才安心、每月該存多少、什麼時候買得起，還有通勤範圍內適合的房子。");
+  Object.assign(state, { profile: E.defaultProfile({ name: "你" }), chat: [], chips: [], filled: new Set(), pending: null, done: false, linked: false, whatIf: null, view: "chat", tab: "route", event: null, choseSafe: false });
+  introduce();
+}
+// 開場：探探介紹自己的來歷，一句一句出現
+function introduce() {
+  const lines = [
+    ["嗨！我是<b>探探</b>，一台小屋探勘車。", "happy", INTRO_CARD()],
+    ["我出生在城市邊緣的維修站。那裡常有人來修車，順便聊起房子：有人租到頂樓加蓋，夏天熱、颱風漏水，還不能申請補貼；有人照著銀行「最多能借」的額度買房，升息後每個月都在苦撐。", "worried"],
+    ["所以維修站的工程師把我做成一台<b>探勘車</b>：出發前先幫你把路探清楚。我的天線會讀內政部實價登錄的行情，警示燈在房租或房貸超過安心線時會亮，最重要的是這組<b>煞車</b>，它不會讓你借到住不穩的金額。", "idle"],
+    ["現在換我陪你上路。回答幾個問題，我會幫你算出：租多少才安心、每月該存多少、什麼時候買得起，還有通勤範圍內的房子。", "happy"],
+    ["你可以一題一題點選，也可以直接打一句話，例如：<br><span class=\"eg\">「28歲，月薪5萬，存了40萬，在中山上班，現在月租1萬6」</span>", "idle"],
+  ];
+  const chips = [chip("用帳戶資料帶入（模擬）", "link"), chip("一題一題來", "start"), chip("看示範人物", "demo")];
+  if (reduceMotion()) { lines.forEach(([h, m, c]) => bot(h, { mood: m, card: c })); state.chips = chips; return; }
+  state.introTimer?.forEach(clearTimeout); state.introTimer = [];
+  let t = 200;
+  lines.forEach(([h, m, c], i) => {
+    state.introTimer.push(setTimeout(() => { state.typing = true; render(); }, t));
+    t += i === 0 ? 500 : Math.min(1600, 400 + h.length * 9);
+    state.introTimer.push(setTimeout(() => { state.typing = false; bot(h, { mood: m, card: c }); if (i === lines.length - 1) state.chips = chips; else state.chips = [chip("跳過介紹", "skipIntro")]; render(); }, t));
+    t += 350;
+  });
+}
+function skipIntro() {
+  state.introTimer?.forEach(clearTimeout); state.introTimer = [];
+  state.chat = []; state.typing = false;
+  bot("嗨！我是<b>探探</b>，一台小屋探勘車，出發前先幫你把路探清楚。", { mood: "happy", card: INTRO_CARD() });
   bot("你可以一題一題點選，也可以直接打一句話，例如：<br><span class=\"eg\">「28歲，月薪5萬，存了40萬，在中山上班，現在月租1萬6」</span>", { chips: [chip("用帳戶資料帶入（模擬）", "link"), chip("一題一題來", "start"), chip("看示範人物", "demo")] });
 }
 
+// 儀表板每一頁上方的探探提示
+function guide(tab, p, card, g) {
+  const a = card.a, recs = tab === "map" ? E.recommend(p, state.mapKind, 10, a) : [];
+  const pol = tab === "policies" ? P.ranked(p, card) : [];
+  const over = p.currentRent && p.currentRent > a.affordableRent;
+  const L = {
+    route: [over ? "worried" : "happy", over ? `你現在的房租比安心上限多${fmt(p.currentRent - a.affordableRent)}元。先把這一站走穩，後面的路會輕鬆很多。` : `${card.verdict}。照這條路線，每月可以存${fmt(a.monthlySaving)}元。往下看「安心煞車」，我把最多能借和建議借多少放在一起比。`],
+    map: [recs.length ? "happy" : "brake", recs.length ? `我探勘了通勤${p.maxCommute}分鐘內的物件，標出${recs.length}間付得起的。點方塊看我推薦的理由。` : "這個範圍內沒有付得起的物件，我先踩煞車。試試放寬通勤時間，或跟我說「如果月收入多5千？」"],
+    policies: ["happy", (() => { const v = pol.filter((x) => x.status !== E.NO).reduce((t, x) => t + (x.value || 0), 0); return `我比對了${pol.length}項政策，符合或可能符合的有${pol.filter((x) => x.status !== E.NO).length}項${v ? `，能換成錢的一年約${fmt(v)}元` : ""}。打開每一項看判斷依據。`; })()],
+    game: ["idle", `你的安心分數${g.score}分，是「${g.title}」。下一步：${g.goal}。`],
+    tools: ["idle", state.tool === "check" ? "把租屋網站上的物件文字貼到這裡，或直接貼進對話給我，我幫你看價格、合法性和負擔。" : "整建維護基金是社區的修車基金。屋齡越高越需要，先看看夠不夠。"],
+  }[tab];
+  return `<div class="guide guide-${L[0]}"><img src="${anim(L[0])}" alt="" width="96" height="96"><div class="guide-bubble"><b>探探</b>${L[1]}</div></div>`;
+}
 // --- 事件綁定 ---
 function selectPin(id) { state.sel = id; renderDash(); }
 document.addEventListener("keydown", (e) => {
@@ -755,7 +799,7 @@ document.addEventListener("click", (e) => {
   const t = e.target.closest("button");
   if (!t) return;
   const ds = t.dataset;
-  if (ds.chip != null) { const c = state.chips[+ds.chip]; state.chips = []; handleChip(c); return; }
+  if (ds.chip != null) { const c = state.chips[+ds.chip]; state.chips = []; if (c.act === "skipIntro") { skipIntro(); render(); return; } handleChip(c); return; }
   if (ds.view) { state.view = ds.view; render(); window.scrollTo(0, 0); if (ds.view === "dash") { enter($("#dash")); if (state.tab === "map") { fitKey = ""; setTimeout(() => { renderDash(); LM && LM.invalidateSize(); }, 80); } } else enter($("#chat")); return; }
   if (ds.tab) { setTab(ds.tab); return; }
   if (t.id === "fab") { state.view = "chat"; render(); enter($("#chat")); return; }
