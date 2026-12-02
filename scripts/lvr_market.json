@@ -1,0 +1,137 @@
+{
+ "meta": {
+  "source": "內政部實價登錄（lvr-trades、lvr-rentals），經Twinkle Hub查詢",
+  "period": "2025-12-01至2026-11-30成交／租賃",
+  "license": "政府資料開放授權條款-第1版",
+  "method": "買賣：住家用、房地（不含車位）、住宅大樓／華廈／公寓，單價取平均並排除極端值；租賃：住家用、面積8–200平方公尺、月租3千–15萬，每坪租金＝平均月租÷平均登記面積（含公設）。",
+  "queried": "2026-12-02"
+ },
+ "districts": {
+  "大安區": {
+   "price_per_ping_wan": 102.8,
+   "rent_per_ping": 1790,
+   "avg_rent": 32200,
+   "sale_n": 555,
+   "rent_n": 858
+  },
+  "中正區": {
+   "price_per_ping_wan": 94.9,
+   "rent_per_ping": 1480,
+   "avg_rent": 23700,
+   "sale_n": 185,
+   "rent_n": 398
+  },
+  "松山區": {
+   "price_per_ping_wan": 85.3,
+   "rent_per_ping": 1560,
+   "avg_rent": 28600,
+   "sale_n": 371,
+   "rent_n": 519
+  },
+  "信義區": {
+   "price_per_ping_wan": 79.3,
+   "rent_per_ping": 1710,
+   "avg_rent": 31300,
+   "sale_n": 329,
+   "rent_n": 853
+  },
+  "中山區": {
+   "price_per_ping_wan": 78.7,
+   "rent_per_ping": 1710,
+   "avg_rent": 27000,
+   "sale_n": 484,
+   "rent_n": 1488
+  },
+  "內湖區": {
+   "price_per_ping_wan": 66.0,
+   "rent_per_ping": 1120,
+   "avg_rent": 25700,
+   "sale_n": 301,
+   "rent_n": 739
+  },
+  "士林區": {
+   "price_per_ping_wan": 62.5,
+   "rent_per_ping": 1250,
+   "avg_rent": 26700,
+   "sale_n": 313,
+   "rent_n": 956
+  },
+  "文山區": {
+   "price_per_ping_wan": 59.0,
+   "rent_per_ping": 970,
+   "avg_rent": 23400,
+   "sale_n": 337,
+   "rent_n": 661
+  },
+  "萬華區": {
+   "price_per_ping_wan": 58.0,
+   "rent_per_ping": 1110,
+   "avg_rent": 20100,
+   "sale_n": 258,
+   "rent_n": 858
+  },
+  "北投區": {
+   "price_per_ping_wan": 55.7,
+   "rent_per_ping": 1020,
+   "avg_rent": 24500,
+   "sale_n": 333,
+   "rent_n": 686
+  },
+  "板橋區": {
+   "price_per_ping_wan": 53.0,
+   "rent_per_ping": 960,
+   "avg_rent": 20400,
+   "sale_n": 1026,
+   "rent_n": 2333
+  },
+  "新店區": {
+   "price_per_ping_wan": 46.7,
+   "rent_per_ping": 830,
+   "avg_rent": 21800,
+   "sale_n": 574,
+   "rent_n": 1179
+  },
+  "土城區": {
+   "price_per_ping_wan": 44.2,
+   "rent_per_ping": 760,
+   "avg_rent": 19500,
+   "sale_n": 420,
+   "rent_n": 997
+  },
+  "三重區": {
+   "price_per_ping_wan": 49.8,
+   "rent_per_ping": 980,
+   "avg_rent": 20900,
+   "sale_n": 703,
+   "rent_n": 1949
+  },
+  "永和區": {
+   "price_per_ping_wan": 53.3,
+   "rent_per_ping": 1020,
+   "avg_rent": 21200,
+   "sale_n": 441,
+   "rent_n": 1049
+  },
+  "中和區": {
+   "price_per_ping_wan": 51.5,
+   "rent_per_ping": 920,
+   "avg_rent": 20500,
+   "sale_n": 901,
+   "rent_n": 2092
+  },
+  "汐止區": {
+   "price_per_ping_wan": 42.1,
+   "rent_per_ping": 770,
+   "avg_rent": 19500,
+   "sale_n": 537,
+   "rent_n": 1205
+  },
+  "新莊區": {
+   "price_per_ping_wan": 43.0,
+   "rent_per_ping": 810,
+   "avg_rent": 20300,
+   "sale_n": 677,
+   "rent_n": 1629
+  }
+ }
+}

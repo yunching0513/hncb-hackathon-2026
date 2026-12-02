@@ -43,64 +43,42 @@
 </svg>
 
 <header class="appbar"><div class="appbar-in">
-  <a class="brand" href="#/start"><span class="brand-mark"><svg class="icon"><use href="#i-home"/></svg></span>居住安心導航</a>
-  <button class="appbar-btn" data-go="link" id="editBtn" hidden><svg class="icon"><use href="#i-edit"/></svg>修改資料</button>
+  <span class="brand"><span class="brand-mark"><svg class="icon"><use href="#i-home"/></svg></span>居住安心導航</span>
+  <div class="seg view-switch" id="viewSwitch" hidden></div>
 </div></header>
 
-<main id="app">
-  <section class="screen" data-screen="start" id="scrStart">
-    <div class="band start">
-      <div class="start-in">
-        <div class="kicker">黑客松概念原型・居住×金融</div>
-        <h1>住得穩，<br>住得起。</h1>
-        <p class="lede">回答幾個問題，拿到你的居住路線：該租多少、每月存多少、何時買得起，還有通勤範圍內的物件。</p>
-        <ul class="gets">
-          <li><span class="gi"><svg class="icon"><use href="#i-route"/></svg></span><span><b>居住路線</b>從租屋到成家，現在在哪一站</span></li>
-          <li><span class="gi"><svg class="icon"><use href="#i-brake"/></svg></span><span><b>安心煞車</b>不是能借多少，是借多少才住得穩</span></li>
-          <li><span class="gi"><svg class="icon"><use href="#i-map"/></svg></span><span><b>找房地圖</b>通勤範圍內、付得起的物件</span></li>
-        </ul>
-        <button class="btn big" data-go="link">開始，約1分鐘<svg class="icon inv"><use href="#i-next"/></svg></button>
-        <p class="start-privacy"><svg class="icon"><use href="#i-lock"/></svg>所有資料只在你的手機裡計算，不會上傳。</p>
+<main class="app" id="app">
+  <section class="chat" id="chat" aria-label="與探探對話">
+    <div class="chat-head"><img id="chatHeadImg" src="assets/tantan-idle.png" alt="探探" width="56" height="56"><div><b>探探</b><span class="muted">居住安心助手・<span id="chatMood">陪你想</span></span></div></div>
+    <div class="msgs" id="msgs" aria-live="polite"></div>
+    <div class="qchips" id="chatChips"></div>
+    <form class="composer" id="composer" autocomplete="off">
+      <label class="sr" for="chatInput">輸入訊息</label>
+      <input id="chatInput" placeholder="直接打字，例如：28歲，月薪5萬，存了40萬">
+      <button class="btn" type="submit" aria-label="送出"><svg class="icon inv"><use href="#i-next"/></svg></button>
+    </form>
+  </section>
+
+  <section class="dash" id="dash" hidden aria-label="居住儀表板">
+    <div class="dash-tabs" id="dashTabs" role="tablist"></div>
+    <div class="pane" data-pane="route"><section id="route" class="frame"></section><section id="brake" class="frame"></section></div>
+    <div class="pane" data-pane="map"><section id="map" class="frame"></section></div>
+    <div class="pane" data-pane="policies"><section id="policies" class="frame"></section></div>
+    <div class="pane" data-pane="game"><section id="game" class="frame"></section></div>
+    <div class="pane" data-pane="tools"><div id="tools-body"><div class="seg tool-seg" id="toolSeg"></div><section id="check" class="frame"></section><section id="repair" class="frame"></section></div></div>
+    <footer class="tribute">
+      <div class="t1">致敬：HfG Ulm（1953–1968）</div>
+      <div class="t2">
+        <p>版式取法烏爾姆設計學院：系統優先於單件、色彩依功能分類。只借用原則，所有圖示與角色皆為原創。地圖底圖為內政部國土測繪中心臺灣通用電子地圖，以Leaflet（BSD-2授權）呈現；行政區界來自內政部1:1萬行政區界（taiwan-atlas，MIT授權）。行情來自內政部實價登錄（政府資料開放授權條款第1版）。</p>
+        <p>本頁是2026臺大×華南金融科技黑客松的參賽概念原型，<b>不是華南銀行的官方服務</b>，也不代表華南銀行立場。政策規則依主管機關公告與報導整理；物件與「授權帶入」的帳戶資料是模擬資料。試算結果是建議，不是核貸承諾。所有資料只在你的瀏覽器裡計算，不會上傳。</p>
       </div>
-    </div>
-    <div class="start-demo">
-      <h2>或先看示範人物</h2>
-      <div class="tickets" id="tickets"></div>
-    </div>
+    </footer>
   </section>
-
-  <section class="screen" data-screen="link" id="scrLink"></section>
-  <section class="screen" data-screen="ask" id="scrAsk"></section>
-
-  <section class="screen" data-screen="route">
-    <div class="page"><section id="route" class="frame"></section><section id="brake" class="frame"></section>
-      <details class="edit-adv"><summary><svg class="icon"><use href="#i-edit"/></svg>進階：直接輸入精確數字</summary><form class="form" id="form" onsubmit="return false"></form></details>
-    </div>
-  </section>
-  <section class="screen" data-screen="map"><div class="page"><section id="map" class="frame"></section></div></section>
-  <section class="screen" data-screen="game"><div class="page"><section id="game" class="frame"></section></div></section>
-  <section class="screen" data-screen="tools"><div class="page">
-    <div class="seg tool-seg" id="toolSeg"></div>
-    <section id="check" class="frame"></section><section id="repair" class="frame"></section>
-  </div></section>
-
-  <footer class="tribute" id="tribute">
-    <div class="t1">致敬：HfG Ulm（1953–1968）</div>
-    <div class="t2">
-      <p>本頁的版式取法烏爾姆設計學院：1953年由Inge Aicher-Scholl、Otl Aicher與Max Bill創立，主張系統優先於單件、色彩依功能分類。也向Tomás Maldonado與Hans Gugelot致意。只借用原則，所有圖示從零設計，不重製任何作品。地圖底圖為內政部國土測繪中心臺灣通用電子地圖，以Leaflet（BSD-2授權）呈現；行政區界來自內政部1:1萬行政區界，經taiwan-atlas（MIT授權）轉換並簡化。</p>
-      <p>本頁是2026臺大×華南金融科技黑客松的參賽概念原型，<b>不是華南銀行的官方服務</b>，也不代表華南銀行立場。政策規則依主管機關公告與報導整理；標示「示意」的金額與行情尚待更新；物件與「授權帶入」的帳戶資料全部是模擬資料。試算結果是建議，不是核貸承諾。所有資料只在你的瀏覽器裡計算，不會上傳。</p>
-    </div>
-  </footer>
 </main>
 
-<div id="wipe" aria-hidden="true"><span></span><span></span><span></span><div class="wipe-mark"><svg class="icon"><use href="#i-home"/></svg></div></div>
+<button class="fab" id="fab" type="button" aria-label="回到與探探的對話"><img id="fabImg" src="assets/tantan-idle.png" alt="" width="56" height="56"><span id="fabText"></span></button>
 
-<nav class="tabbar" id="tabbar" aria-label="結果分頁" hidden>
-  <a href="#/route" data-tab="route"><svg class="icon"><use href="#i-route"/></svg><span>路線</span></a>
-  <a href="#/map" data-tab="map"><svg class="icon"><use href="#i-map"/></svg><span>找房</span></a>
-  <a href="#/game" data-tab="game"><svg class="icon"><use href="#i-score"/></svg><span>養成</span></a>
-  <a href="#/tools" data-tab="tools"><svg class="icon"><use href="#i-tools"/></svg><span>工具</span></a>
-</nav>
+<div id="wipe" aria-hidden="true"><span></span><span></span><span></span><div class="wipe-mark"><svg class="icon"><use href="#i-home"/></svg></div></div>
 
 <script type="module" src="app.js"></script>
 </body>

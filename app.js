@@ -1,6 +1,7 @@
 import * as E from "./engine.js";
 import { DATA } from "./data.js";
 import { GEO } from "./geo.js";
+import * as P from "./policies.js";
 
 const { fmt, wan, pct } = E;
 const $ = (s) => document.querySelector(s);
@@ -18,10 +19,11 @@ const SAMPLES = {
 };
 
 const state = {
-  persona: "ting", profile: E.defaultProfile(PERSONAS[0].p), choseSafe: false, event: null,
+  persona: null, profile: E.defaultProfile({ name: "你" }), choseSafe: false, event: null,
   kind: "rent", mapKind: "rent", sel: null, sample: "購屋：新店老公寓", checkText: SAMPLES["購屋：新店老公寓"], fund: 0,
   repair: { age: 35, households: 24, fund: 80, city: "臺北市", elevator: false, committee: true },
-  screen: "start", q: 0, linked: false, linkPhase: "ask", ans: {}, tool: "check", fromResult: false,
+  chat: [], chips: [], filled: new Set(), pending: null, done: false, linked: false, typing: false, mood: "idle",
+  view: "chat", tab: "route", tool: "check", whatIf: null,
 };
 
 const statusTag = (s) => `<span class="status ${s === E.OK ? "s-ok" : s === E.MAYBE ? "s-maybe" : "s-no"}">${s}</span>`;
@@ -31,131 +33,8 @@ const head = (zh, icon, cats = []) => `<div class="sec-head">${ic(icon)}<h2>${zh
 const note = (t) => `<div class="note">${ic("info")}<span>${t}</span></div>`;
 const flag = (t) => `<div class="flag">${ic("alert")}<span>${t}</span></div>`;
 
-// ---------- 人物票卡與表單 ----------
-function renderTickets() {
-  $("#tickets").innerHTML = PERSONAS.map((x) =>
-    `<button class="ticket" data-persona="${x.id}" aria-pressed="${state.persona === x.id}"><span><b>${x.label}</b><span>${x.sub}</span></span><span class="go">看結果${ic("next")}</span></button>`).join("");
-}
-
-const FIELDS = [
-  ["age", "年齡", "number"], ["monthlyIncome", "本人月收入（元）", "number"], ["householdIncome", "家庭月收入（元）", "number"],
-  ["householdSize", "家庭人數", "number"], ["savings", "存款（元）", "number"], ["monthlyDebt", "每月既有貸款（元）", "number"],
-  ["livingCost", "房租以外生活費（元）", "number"], ["currentRent", "目前月租（元）", "number"], ["minorChildren", "未成年子女", "number"],
-  ["maxCommute", "可接受通勤（分鐘）", "number"],
-];
-function renderForm() {
-  const p = state.profile;
-  $("#form").innerHTML = FIELDS.map(([k, l]) => `<label>${l}<input type="number" min="0" step="any" data-k="${k}" value="${p[k] ?? ""}"></label>`).join("")
-    + `<label>婚姻狀況<select data-k="marital">${[["single", "單身或已婚超過2年"], ["newlywed", "新婚（2年內）"], ["married", "已婚"]].map(([v, t]) => `<option value="${v}" ${p.marital === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>`
-    + `<label>工作地點<select data-k="workDistrict">${E.ctx.hubs.map((h) => `<option ${p.workDistrict === h ? "selected" : ""}>${h}</option>`).join("")}</select></label>`
-    + `<label class="chk"><input type="checkbox" data-k="claimedSubsidy" ${p.claimedSubsidy ? "checked" : ""}>已申請租金補貼</label>`
-    + `<label class="chk"><input type="checkbox" data-k="autoSaving" ${p.autoSaving ? "checked" : ""}>已設定自動轉存</label>`;
-}
-
-
-// ---------- 開始流程：授權帶入（模擬）與一題一頁 ----------
-const MOCK_ACCOUNT = { monthlyIncome: 52000, savings: 430000, monthlyDebt: 0 }; // 模擬帳戶資料，不連任何真實帳戶
-const opt = (label, apply, sub = "") => ({ label, apply, sub });
-const QUESTIONS = [
-  { key: "age", icon: "cal", title: "你幾歲？", why: "青年安心成家貸款看年齡，也影響貸款年限。", options: [
-    opt("20–24歲", (p) => (p.age = 22)), opt("25–29歲", (p) => (p.age = 27)), opt("30–34歲", (p) => (p.age = 32)),
-    opt("35–39歲", (p) => (p.age = 37)), opt("40–44歲", (p) => (p.age = 42)), opt("45–49歲", (p) => (p.age = 47)), opt("50歲以上", (p) => (p.age = 52))] },
-  { key: "household", icon: "people", title: "你跟誰住？", why: "租金補貼對新婚、有小孩的家庭有加碼。", options: [
-    opt("自己一個人", (p) => Object.assign(p, { marital: "single", householdSize: 1, minorChildren: 0 })),
-    opt("跟伴侶（已婚或同居）", (p) => Object.assign(p, { marital: "married", householdSize: 2, minorChildren: 0 })),
-    opt("新婚2年內", (p) => Object.assign(p, { marital: "newlywed", householdSize: 2, minorChildren: 0 }), "補貼加碼"),
-    opt("有小孩", null, "選了再問幾個")],
-    follow: { when: 3, title: "幾個未滿18歲的孩子？", options: [1, 2, 3].map((n) => opt(n === 3 ? "3個以上" : `${n}個`, (p) => Object.assign(p, { marital: "married", minorChildren: n, householdSize: 2 + n }))) } },
-  { key: "income", icon: "coin", linked: true, title: (p) => (p.householdSize > 1 ? "全家每月收入大約多少？" : "你每月收入大約多少？"), why: "選區間就好，用來算安心租金上限（收入的30%）。", options:
-    [[28000, "3萬以下"], [35000, "3–4萬"], [45000, "4–5萬"], [55000, "5–6萬"], [70000, "6–8萬"], [90000, "8–10萬"], [125000, "10–15萬"], [170000, "15萬以上"]]
-      .map(([v, l]) => opt(l, (p) => { p.householdIncome = v; p.monthlyIncome = p.householdSize > 1 ? Math.round(v * 0.55) : v; })) },
-  { key: "savings", icon: "stack", linked: true, title: "現在存款大約多少？", why: "決定頭期款要存幾年、緊急預備金夠不夠。", options:
-    [[50000, "10萬以下"], [200000, "10–30萬"], [450000, "30–60萬"], [800000, "60–100萬"], [1500000, "100–200萬"], [3000000, "200–400萬"], [5000000, "400萬以上"]].map(([v, l]) => opt(l, (p) => (p.savings = v))) },
-  { key: "debt", icon: "doc", linked: true, title: "每月有在還的貸款嗎？", why: "車貸、學貸、信貸都算，會先扣掉再算房貸。", options:
-    [[0, "沒有"], [3000, "5千以下"], [8000, "5千–1萬"], [15000, "1–2萬"], [25000, "2萬以上"]].map(([v, l]) => opt(l, (p) => (p.monthlyDebt = v))) },
-  { key: "work", icon: "train", title: "你在哪一區上班？", why: "點地圖或下面的按鈕。原型先支援5個就業中心。", work: true },
-  { key: "housing", icon: "home", title: "你現在住哪裡？", why: "看你現在的居住支出有沒有超過安心線。", options: [
-    opt("租屋", null, "選了再問租金"), opt("住家裡", (p) => Object.assign(p, { currentRent: 0, ownsHouse: false })), opt("已經有房子", (p) => Object.assign(p, { currentRent: 0, ownsHouse: true }))],
-    follow: { when: 0, title: "每月房租大約多少？", options: [[9000, "1萬以下"], [12500, "1–1.5萬"], [17500, "1.5–2萬"], [22500, "2–2.5萬"], [28000, "2.5萬以上"]].map(([v, l]) => opt(l, (p) => Object.assign(p, { currentRent: v, ownsHouse: false }))) } },
-  { key: "goal", icon: "key", title: "接下來你比較想？", why: "決定路線的終點站。", options: [
-    opt("先租得穩", (p) => (p.goal = "rent")), opt("存錢買房", (p) => (p.goal = "buy")), opt("還不確定", (p) => (p.goal = "undecided"))] },
-];
-const COMMUTE = [20, 30, 40, 60];
-const activeQs = () => QUESTIONS.filter((q) => !(state.linked && q.linked));
-
-function renderLink() {
-  const box = $("#scrLink");
-  if (state.linkPhase === "loading") {
-    box.innerHTML = `<div class="flow"><div class="loading"><span></span><span></span><span></span></div><h2>正在讀取帳戶資料</h2><p class="muted">模擬：近6個月薪轉、存款餘額、每月貸款</p></div>`;
-    return;
-  }
-  if (state.linkPhase === "done") {
-    box.innerHTML = `<div class="flow">
-      <div class="flow-top"><button class="iconbtn" data-act="linkBack" aria-label="上一步">${ic("back")}</button><span class="muted">已帶入</span></div>
-      <h2 class="q">這些對嗎？</h2>
-      <div class="linked">
-        <div><span class="gi">${ic("coin")}</span><div><div class="muted">近6個月平均薪轉</div><b>${fmt(MOCK_ACCOUNT.monthlyIncome)}元／月</b></div></div>
-        <div><span class="gi">${ic("stack")}</span><div><div class="muted">存款餘額</div><b>${wan(MOCK_ACCOUNT.savings)}</b></div></div>
-        <div><span class="gi">${ic("doc")}</span><div><div class="muted">每月貸款</div><b>${MOCK_ACCOUNT.monthlyDebt ? fmt(MOCK_ACCOUNT.monthlyDebt) + "元" : "沒有"}</b></div></div>
-      </div>
-      <button class="btn big" data-act="linkOk">對，繼續${ic("next")}</button>
-      <button class="btn ghost wide" data-act="linkNo">不對，我自己選</button>
-      ${note("原型示範：帶入的是模擬資料，不會連到任何真實帳戶。")}</div>`;
-    return;
-  }
-  box.innerHTML = `<div class="flow">
-    <div class="flow-top"><button class="iconbtn" data-go="start" aria-label="回開始頁">${ic("back")}</button></div>
-    <span class="gi big">${ic("key")}</span>
-    <h2 class="q">要不要直接帶入你的帳戶資料？</h2>
-    <p class="why">少答3題，只要確認就好。</p>
-    <div class="consent">
-      <div><b>會帶入</b><ul><li>近6個月平均薪轉收入</li><li>存款餘額</li><li>每月貸款金額</li></ul></div>
-      <div><b>不會帶入</b><ul><li>交易明細</li><li>其他銀行的帳戶</li></ul></div>
-    </div>
-    <button class="btn big" data-act="link">授權帶入${ic("next")}</button>
-    <button class="btn ghost wide" data-act="nolink">我自己選</button>
-    ${note("原型示範：授權流程與帳戶資料都是模擬的。")}</div>`;
-}
-
-function workMap(p) {
-  // 雙北行政區，5個就業中心可點
-  const hubs = new Set(E.ctx.hubs), D = GEO.districts.filter((d) => hubs.has(d.name));
-  const xs = D.map((d) => d.cx), ys = D.map((d) => d.cy), pad = 60;
-  const vx = Math.min(...xs) - pad, vy = Math.min(...ys) - pad, vw = Math.max(...xs) - vx + pad, vh = Math.max(...ys) - vy + pad;
-  let svg = `<svg class="workmap" viewBox="${vx} ${vy} ${vw} ${vh}" role="group" aria-label="點選上班的行政區" font-family="Inter, Noto Sans TC, sans-serif">`;
-  for (const d of GEO.districts) {
-    const hub = hubs.has(d.name), on = p.workDistrict === d.name && state.ans.work != null;
-    svg += hub ? `<path class="wd hub${on ? " on" : ""}" d="${d.d}" data-work="${d.name}" tabindex="-1"><title>${d.name}</title></path>` : `<path class="wd" d="${d.d}"/>`;
-  }
-  for (const d of GEO.districts.filter((x) => hubs.has(x.name))) svg += `<text x="${d.cx}" y="${d.cy + 8}" text-anchor="middle" font-size="26" font-weight="700" fill="#24323f" paint-order="stroke" stroke="#fff" stroke-width="5" pointer-events="none">${d.name.replace("區", "")}</text>`;
-  return svg + "</svg>";
-}
-
-function renderAsk() {
-  const qs = activeQs(), i = Math.min(state.q, qs.length - 1), q = qs[i], p = state.profile, a = state.ans[q.key];
-  const title = typeof q.title === "function" ? q.title(p) : q.title;
-  const prog = `<div class="prog" aria-label="第${i + 1}題，共${qs.length}題">${qs.map((_, k) => `<span class="${k < i ? "done" : k === i ? "now" : ""}"></span>`).join("")}</div>`;
-  let body = "";
-  if (q.work) {
-    body = `${workMap(p)}<div class="chips cols3">${E.ctx.hubs.map((h) => `<button class="chip" data-work="${h}" aria-pressed="${p.workDistrict === h && a != null}">${h}</button>`).join("")}</div>`;
-    if (a != null) body += `<h3 class="follow">通勤最多可以接受多久？</h3><div class="chips cols4">${COMMUTE.map((m) => `<button class="chip" data-commute="${m}" aria-pressed="${state.ans.commute === m}">${m}分鐘</button>`).join("")}</div>`;
-  } else {
-    body = `<div class="chips">${q.options.map((o, k) => `<button class="chip" data-ans="${k}" aria-pressed="${a === k}"><span>${o.label}</span>${o.sub ? `<small>${o.sub}</small>` : ""}</button>`).join("")}</div>`;
-    if (q.follow && a === q.follow.when) body += `<h3 class="follow">${q.follow.title}</h3><div class="chips cols3">${q.follow.options.map((o, k) => `<button class="chip" data-fans="${k}" aria-pressed="${state.ans[q.key + "F"] === k}">${o.label}</button>`).join("")}</div>`;
-  }
-  $("#scrAsk").innerHTML = `<div class="flow">
-    <div class="flow-top"><button class="iconbtn" data-act="qBack" aria-label="上一題">${ic("back")}</button>${prog}<span class="muted">${i + 1}／${qs.length}</span></div>
-    <span class="gi big">${ic(q.icon)}</span>
-    <h2 class="q">${title}</h2><p class="why">${q.why}</p>
-    ${body}
-    <button class="skip" data-act="qSkip">跳過，先用常見的值</button></div>`;
-}
-
-function nextQ() {
-  const qs = activeQs();
-  if (state.fromResult || state.q >= qs.length - 1) { state.fromResult = false; state.persona = null; go("route"); return; }
-  go("ask", state.q + 1);
-}
+// 模擬帳戶資料，不連任何真實帳戶
+const MOCK_ACCOUNT = { monthlyIncome: 52000, savings: 430000, monthlyDebt: 0 };
 
 // ---------- 1. 居住路線圖 ----------
 function routeSVG(p, g, card) {
@@ -190,7 +69,7 @@ function routeSVG(p, g, card) {
 }
 
 function renderRoute(p, card, g) {
-  const a = card.a, years = card.plan.years;
+  const a = card.a, years = card.plan.years == null ? null : Math.round(card.plan.years * 10) / 10;
   const lines = E.explain(card);
   const explain = `<p class="conclusion">${lines[0]}</p><ul>${lines.slice(1).map((t) => `<li>${t}</li>`).join("")}</ul>`;
   const program = (res, extra) => `<div class="card pol"><h3>${res.program}${statusTag(res.status)}</h3>${extra}
@@ -224,7 +103,7 @@ function renderRoute(p, card, g) {
     <details class="more"><summary>${ic("train")}通勤${p.maxCommute}分鐘內各區行情</summary>
     <div class="scroll"><table><thead><tr><th>行政區</th><th class="n">到${p.workDistrict}</th><th class="n">套房月租（10坪）</th><th class="n">2房月租（25坪）</th><th class="n">2房總價（25坪）</th><th>套房在預算內</th></tr></thead>
     <tbody>${card.area.map((r) => `<tr><td>${r.district}</td><td class="n">${r.commute}分鐘</td><td class="n">${fmt(r.rentSuite)}元</td><td class="n">${fmt(r.rent2)}元</td><td class="n">${wan(r.price2)}</td><td>${r.rentOk ? `<span class="status s-ok" style="margin:0">是</span>` : "否"}</td></tr>`).join("")}</tbody></table></div>
-    ${note("行情為示意值；接上實價登錄後換成真實中位數。")}</details>`;
+    ${note(`行情：內政部實價登錄，${DATA.marketMeta.period}，買賣${DATA.market.reduce((t, m) => t + (m.sale_n || 0), 0).toLocaleString()}筆、租賃${DATA.market.reduce((t, m) => t + (m.rent_n || 0), 0).toLocaleString()}筆。每坪以登記面積（含公設）計算，排除極端值。`)}</details>`;
 }
 
 // ---------- 2. 安心煞車 ----------
@@ -482,7 +361,7 @@ function renderCheck(p, a) {
       <div class="metric ${L.kind === "sale" && c.repair.level === "高" ? "warn" : ""}"><div class="k">${L.kind === "rent" ? "補貼後每月實付" : "社區修繕風險"}</div><div class="v">${L.kind === "rent" ? `${fmt(c.afterSubsidy)}元` : c.repair.level}</div></div>
     </div>
     ${c.flags.length ? `<div class="card"><h3>要注意</h3>${c.flags.map(flag).join("")}</div>` : `<div class="card">沒有發現明顯問題。簽約前仍建議實地看屋、確認權狀與租約。</div>`}
-    <div class="grid2" style="margin-top:18px"><div class="card"><h3>${res.program}${statusTag(res.status)}</h3><ul>${res.reasons.map((r) => `<li>${r}</li>`).join("")}${res.missing.map((m) => `<li>還需要確認：${m}</li>`).join("")}</ul>${res.demo.map(note).join("")}</div>${rep || `<div class="card"><h3>行情比較</h3><p>${c.ratio ? `開價是${L.district}行情中位數的${pct(c.ratio)}。` : "無法比較。"}</p>${note("行情為示意值，未依屋齡、樓層調整。")}</div>`}</div>
+    <div class="grid2" style="margin-top:18px"><div class="card"><h3>${res.program}${statusTag(res.status)}</h3><ul>${res.reasons.map((r) => `<li>${r}</li>`).join("")}${res.missing.map((m) => `<li>還需要確認：${m}</li>`).join("")}</ul>${res.demo.map(note).join("")}</div>${rep || `<div class="card"><h3>行情比較</h3><p>${c.ratio ? `開價是${L.district}實價登錄行情的${pct(c.ratio)}。` : "無法比較。"}</p>${note("行情為內政部實價登錄近12個月行政區平均，未依屋齡、樓層調整。")}</div>`}</div>
     <p class="muted" style="margin-top:16px">物件健檢是銀行的中立評估，不向任何一方收取物件廣告費；帶看、議價與簽約請洽持照的房仲或租賃住宅服務業者。</p>`;
 }
 
@@ -510,43 +389,30 @@ function renderRepair() {
     <div class="card solid" style="margin-top:18px">銀行可以提供的服務（示意）：公共基金專戶、社區修繕專案貸款、補助申請文件清單。公共基金能否交付信託，需依法務部函釋與相關規定再確認。</div>`;
 }
 
-// ---------- 主流程 ----------
-function render() {
-  const p = state.profile, card = E.pathCard(p), g = E.game(p), scr = state.screen;
-  document.querySelectorAll(".screen").forEach((el) => (el.hidden = el.dataset.screen !== scr));
-  const result = ["route", "map", "game", "tools"].includes(scr);
-  $("#tabbar").hidden = !result; $("#editBtn").hidden = !result; document.body.classList.toggle("has-tabs", result);
-  $("#tribute").hidden = !(result || scr === "start");
-  document.querySelectorAll("#tabbar a").forEach((x) => x.setAttribute("aria-current", x.dataset.tab === scr ? "page" : "false"));
-  if (scr === "start") renderTickets();
-  else if (scr === "link") renderLink();
-  else if (scr === "ask") renderAsk();
-  else if (scr === "route") { renderRoute(p, card, g); renderBrake(p, card); renderForm(); }
-  else if (scr === "map") renderMap(p, card.a);
-  else if (scr === "game") renderGame(p, g);
-  else if (scr === "tools") {
-    $("#toolSeg").innerHTML = `<button data-tool="check" aria-pressed="${state.tool === "check"}">${ic("check")}物件健檢</button><button data-tool="repair" aria-pressed="${state.tool === "repair"}">${ic("repair")}社區修繕</button>`;
-    $("#check").hidden = state.tool !== "check"; $("#repair").hidden = state.tool !== "repair";
-    if (state.tool === "check") renderCheck(p, card.a); else renderRepair();
-  }
+// ---------- 政策清單 ----------
+function renderPolicies(p, card) {
+  const list = P.ranked(p, card);
+  const total = list.filter((x) => x.status !== E.NO).reduce((t, x) => t + (x.value || 0), 0);
+  $("#policies").innerHTML = `${head("你可以用的政策", "doc", ["info"])}
+    <p class="lede" style="font-size:18px">依你的條件比對${list.length}項中央與雙北住房政策。${total ? `能直接換算成錢的部分，一年約<b>${fmt(total)}元</b>。` : ""}</p>
+    <div class="pol-list">${list.map((x) => `<details class="card pol" ${x.status === E.OK ? "open" : ""}>
+      <summary><span class="pol-st">${statusTag(x.status)}</span><span class="pol-name"><b>${x.short}</b><span class="muted">${x.agency}｜${x.stage}</span></span><span class="pol-head">${x.headline}</span></summary>
+      <p>${x.summary}</p>
+      <ul>${x.reasons.map((r) => `<li>${r}</li>`).join("")}</ul>
+      <div class="muted">申請期間：${x.period}<br>怎麼申請：${x.how}</div>
+      <div class="pol-src">來源：${x.sources.map((s) => `<a href="${s.url}" target="_blank" rel="noopener">${s.title}</a>`).join("、")}</div>
+    </details>`).join("")}</div>
+    ${note("規則依2026年12月查到的公告與報導整理；實際資格以主管機關審查為準。財產（動產、不動產）條件本工具未判斷。")}`;
 }
 
-// 以網址hash切換頁面，手機返回鍵也能用
-function go(screen, q) {
-  const h = screen === "ask" ? `#/ask/${q ?? 0}` : `#/${screen}`;
-  if (location.hash !== h) location.hash = h; else route();
-}
-// ---------- 可愛轉場 ----------
-// 大段落切換：三塊方塊幕落下、小屋跳一下；問答之間：卡片左右滑入；分頁之間：彈跳出現。
-const RESULT = ["route", "map", "game", "tools"];
+// ---------- 主畫面 ----------
 const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-let wiping = false;
-function enter(cls) {
-  const el = document.querySelector(`.screen[data-screen="${state.screen}"]`);
+function enter(el, cls = "enter-pop") {
   if (!el || reduceMotion()) return;
-  el.classList.remove("enter-right", "enter-left", "enter-pop"); void el.offsetWidth; el.classList.add(cls);
+  el.classList.remove("enter-pop", "enter-right", "enter-left"); void el.offsetWidth; el.classList.add(cls);
   el.addEventListener("animationend", () => el.classList.remove(cls), { once: true });
 }
+let wiping = false;
 function wipe(swap) {
   const w = $("#wipe");
   if (reduceMotion() || wiping) { swap(); return; }
@@ -554,91 +420,376 @@ function wipe(swap) {
   setTimeout(() => { swap(); w.className = "out"; }, 430);
   setTimeout(() => { w.className = ""; wiping = false; }, 900);
 }
-function route() {
-  const [, scr = "start", n] = location.hash.split("/");
-  const ok = ["start", "link", "ask", "route", "map", "game", "tools"].includes(scr) ? scr : "start";
-  const prev = state.screen, prevQ = state.q, nextQ = ok === "ask" ? +n || 0 : state.q;
-  const show = () => {
-    state.screen = ok; state.q = nextQ;
-    if (ok === "map" && prev !== "map") fitKey = "";
-    if (ok !== "link" && state.linkPhase === "loading") state.linkPhase = "ask";
-    render(); if (prev !== ok || ok === "ask") window.scrollTo(0, 0);
-    if (ok === "map" && LM) setTimeout(() => LM && LM.invalidateSize(), 50);
-  };
-  const first = !document.body.dataset.ready; document.body.dataset.ready = "1";
-  if (first) { show(); return; }
-  if (prev === "ask" && ok === "ask") { show(); enter(nextQ < prevQ ? "enter-left" : "enter-right"); }
-  else if (RESULT.includes(prev) && RESULT.includes(ok)) { show(); enter("enter-pop"); }
-  else if (prev === ok) { show(); enter("enter-pop"); }
-  else wipe(show);
-}
-window.addEventListener("hashchange", route);
+const TABS = [["route", "路線", "route"], ["map", "找房", "map"], ["policies", "政策", "doc"], ["game", "養成", "score"], ["tools", "工具", "tools"]];
 
-function selectPin(id) { state.sel = id; const y = window.scrollY; render(); window.scrollTo(0, y); }
+function renderDash() {
+  if (!state.done) return;
+  const p = state.profile, card = E.pathCard(p), g = E.game(p), t = state.tab;
+  $("#dashTabs").innerHTML = TABS.map(([k, l, i]) => `<button data-tab="${k}" aria-pressed="${t === k}">${ic(i)}<span>${l}</span></button>`).join("");
+  document.querySelectorAll(".pane").forEach((el) => (el.hidden = el.dataset.pane !== t));
+  if (t === "route") { renderRoute(p, card, g); renderBrake(p, card); }
+  else if (t === "map") renderMap(p, card.a);
+  else if (t === "policies") renderPolicies(p, card);
+  else if (t === "game") renderGame(p, g);
+  else if (t === "tools") {
+    $("#toolSeg").innerHTML = `<button data-tool="check" aria-pressed="${state.tool === "check"}">${ic("check")}物件健檢</button><button data-tool="repair" aria-pressed="${state.tool === "repair"}">${ic("repair")}社區修繕</button>`;
+    $("#check").hidden = state.tool !== "check"; $("#repair").hidden = state.tool !== "repair";
+    if (state.tool === "check") renderCheck(p, card.a); else renderRepair();
+  }
+}
+function render() {
+  document.body.classList.toggle("has-dash", state.done);
+  document.body.dataset.view = state.done ? state.view : "chat";
+  $("#viewSwitch").hidden = !state.done;
+  $("#viewSwitch").innerHTML = `<button data-view="chat" aria-pressed="${state.view === "chat"}">${ic("people")}對話</button><button data-view="dash" aria-pressed="${state.view === "dash"}">${ic("route")}儀表板</button>`;
+  $("#dash").hidden = !state.done;
+  renderChat(); renderDash();
+  const last = [...state.chat].reverse().find((m) => m.who === "bot");
+  $("#fabText").textContent = last ? last.plain : "";
+  $("#fabImg").src = `assets/tantan-${state.mood}.png`;
+}
+function setTab(tab) {
+  state.tab = tab; if (tab === "map") fitKey = "";
+  renderDash(); enter(document.querySelector(`.pane[data-pane="${tab}"]`));
+  if (tab === "map" && LM) setTimeout(() => LM && LM.invalidateSize(), 60);
+}
+function showDash(tab) {
+  if (tab) state.tab = tab;
+  if (window.matchMedia("(max-width: 999px)").matches) { state.view = "dash"; render(); window.scrollTo(0, 0); }
+  else { renderDash(); enter(document.querySelector(`.pane[data-pane="${state.tab}"]`)); }
+  if (state.tab === "map") { fitKey = ""; setTimeout(() => { renderDash(); LM && LM.invalidateSize(); }, 80); }
+}
+
+// ---------- 對話助手：探探 ----------
+// 規則引擎算數字，對話層用規則與範本產生回覆（離線可跑）；設定 window.HN_LLM_ENDPOINT 可把聽不懂的問題交給LLM改寫。
+const SLOTS = ["age", "household", "income", "savings", "debt", "work", "commute", "housing", "goal"];
+const LABEL = { age: "年齡", household: "家庭", income: "收入", savings: "存款", debt: "貸款", work: "工作地點", commute: "通勤", housing: "現在住處", goal: "目標" };
+const HUBS = E.ctx.hubs;
+const ALL_D = E.ctx.districts;
+const esc2 = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+
+function bot(html, { mood = "idle", chips = null, card = null } = {}) {
+  const plain = html.replace(/<[^>]+>/g, "");
+  state.chat.push({ who: "bot", html, plain, card }); state.mood = mood;
+  if (chips) state.chips = chips;
+}
+function me(text) { state.chat.push({ who: "me", html: esc2(text), plain: text }); }
+const chip = (label, act, extra = "") => ({ label, act, extra });
+
+function renderChat() {
+  const box = $("#msgs");
+  box.innerHTML = state.chat.map((m, i) => m.who === "bot"
+    ? `<div class="msg bot"><img src="assets/tantan-${i === state.chat.length - 1 || !state.chat.slice(i + 1).some((x) => x.who === "bot") ? state.mood : "idle"}.png" alt="" class="av">
+        <div class="bubble">${m.html}${m.card || ""}</div></div>`
+    : `<div class="msg me"><div class="bubble">${m.html}</div></div>`).join("") + (state.typing ? `<div class="msg bot"><img src="assets/tantan-idle.png" alt="" class="av"><div class="bubble typing"><span></span><span></span><span></span></div></div>` : "");
+  $("#chatChips").innerHTML = state.typing ? "" : state.chips.map((c, i) => `<button class="qchip" data-chip="${i}">${c.label}</button>`).join("");
+  $("#chatHeadImg").src = `assets/tantan-${state.mood}.png`;
+  $("#chatMood").textContent = { idle: "陪你想", happy: "開心", worried: "有點擔心", brake: "踩煞車中" }[state.mood];
+  requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
+}
+// 模擬打字延遲，讓對話有節奏
+function reply(fn, delay = 650) {
+  state.typing = true; render();
+  setTimeout(() => { state.typing = false; fn(); render(); }, reduceMotion() ? 0 : delay);
+}
+
+// --- 解析一句話裡的數字與條件 ---
+const ZH = { 零: 0, 一: 1, 二: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
+function money(numStr, unit, tail) {
+  let n = parseFloat(numStr); if (isNaN(n)) n = ZH[numStr] ?? NaN;
+  if (unit === "萬" || unit === "w" || unit === "W") n = n * 10000 + (tail ? +tail * 1000 : 0);
+  else if (unit === "千" || unit === "k" || unit === "K") n *= 1000;
+  return Math.round(n);
+}
+const NUM = "(\\d+(?:\\.\\d+)?|[一二兩三四五六七八九十])\\s*(萬|w|W|千|k|K)?(\\d(?!\\d))?";
+function parse(raw) {
+  const t = raw.replace(/[０-９．]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/,/g, "");
+  const f = {}; let m;
+  if ((m = t.match(/(\d{2})\s*歲/))) f.age = +m[1];
+  if ((m = t.match(new RegExp("年薪[^\\d一二兩三四五六七八九十]{0,4}" + NUM)))) f.income = Math.round(money(m[1], m[2] || "萬", m[3]) / 12);
+  else if ((m = t.match(new RegExp("(月薪|薪水|收入|月收|賺|薪資|加薪到|加薪)[^\\d一二兩三四五六七八九十]{0,6}" + NUM)))) { const v = money(m[2], m[3], m[4]); f.income = v < 1000 ? v * 10000 : v; }
+  if ((m = t.match(new RegExp("(存款|存了|存有|積蓄|存到|存)[^\\d一二兩三四五六七八九十]{0,4}" + NUM)))) { const v = money(m[2], m[3], m[4]); f.savings = v < 1000 ? v * 10000 : v; }
+  if (f.income && /(月薪|薪水|我的收入|加薪)/.test(t)) f.personal = true;
+  if (/(沒有|無|不用還|沒)(任何)?(貸款|負債|車貸|學貸)/.test(t)) f.debt = 0;
+  else if ((m = t.match(new RegExp("(車貸|學貸|信貸|貸款|負債|還款)[^\\d一二兩三四五六七八九十]{0,6}" + NUM)))) f.debt = money(m[2], m[3], m[4]);
+  if ((m = t.match(new RegExp("(房租|租金|月租|租)[^\\d一二兩三四五六七八九十]{0,4}" + NUM)))) { const v = money(m[2], m[3], m[4]); if (v >= 1000) f.rent = v; }
+  if ((m = t.match(/通勤[^\d]{0,6}(\d+)\s*分/)) || (m = t.match(/(\d+)\s*分鐘/))) f.commute = +m[1];
+  const d = ALL_D.find((x) => t.includes(x) || t.includes(x.replace("區", "")));
+  if (d && /(上班|工作|公司|辦公室|通勤|在.{0,3}(上班|工作))/.test(t)) f.work = d;
+  else if (d && HUBS.includes(d) && !/(住|租)/.test(t)) f.work = d;
+  if (/新婚|剛結婚/.test(t)) f.household = { marital: "newlywed", householdSize: 2, minorChildren: 0 };
+  else if (/(已婚|結婚|老婆|老公|太太|先生|伴侶|另一半|跟男友|跟女友|同居)/.test(t)) f.household = { marital: "married", householdSize: 2, minorChildren: 0 };
+  else if (/(單身|一個人|自己住)/.test(t)) f.household = { marital: "single", householdSize: 1, minorChildren: 0 };
+  if ((m = t.match(/(\d|[一兩二三四])\s*個?(小孩|孩子|小朋友|寶寶)/))) { const k = +m[1] || ZH[m[1]]; f.household = { ...(f.household || { marital: "married" }), minorChildren: k, householdSize: 2 + k }; }
+  if (/(住家裡|跟爸媽住|住爸媽家|住老家)/.test(t)) f.housing = { currentRent: 0, ownsHouse: false };
+  else if (/(有房子|自己的房子|有自有|買了房)/.test(t) && !/沒有/.test(t)) f.housing = { currentRent: 0, ownsHouse: true };
+  else if (f.rent) f.housing = { currentRent: f.rent, ownsHouse: false };
+  if (/(想買房|買房|買得起|成家)/.test(t) && !/不想買/.test(t)) f.goal = "buy";
+  else if (/(先租|繼續租|不想買)/.test(t)) f.goal = "rent";
+  return f;
+}
+function applyFacts(p, f) {
+  const done = [];
+  if (f.age) { p.age = f.age; done.push("age"); }
+  if (f.household) { Object.assign(p, f.household); done.push("household"); }
+  if (f.income) {
+    if (state.done && f.personal && p.householdIncome) { p.householdIncome += f.income - p.monthlyIncome; p.monthlyIncome = f.income; }
+    else { p.householdIncome = p.householdSize > 1 && !state.linked ? f.income : null; p.monthlyIncome = p.householdSize > 1 && !state.linked ? Math.round(f.income * 0.55) : f.income; }
+    done.push("income");
+  }
+  if (f.savings != null) { p.savings = f.savings; done.push("savings"); }
+  if (f.debt != null) { p.monthlyDebt = f.debt; done.push("debt"); }
+  if (f.work) { if (HUBS.includes(f.work)) { p.workDistrict = f.work; done.push("work"); } }
+  if (f.commute) { p.maxCommute = f.commute; done.push("commute"); }
+  if (f.housing) { Object.assign(p, f.housing); done.push("housing"); }
+  if (f.goal) { p.goal = f.goal; done.push("goal"); }
+  return done;
+}
+const echo = (p, keys) => keys.map((k) => ({
+  age: `${p.age}歲`, household: p.minorChildren ? `家裡有${p.minorChildren}個孩子` : p.marital === "newlywed" ? "新婚" : p.householdSize > 1 ? "跟伴侶住" : "單身",
+  income: `月收入${fmt(p.householdIncome || p.monthlyIncome)}元`, savings: `存款${wan(p.savings)}`, debt: p.monthlyDebt ? `每月還款${fmt(p.monthlyDebt)}元` : "沒有貸款",
+  work: `在${p.workDistrict}上班`, commute: `通勤${p.maxCommute}分鐘內`, housing: p.ownsHouse ? "已經有房子" : p.currentRent ? `現在月租${fmt(p.currentRent)}元` : "住家裡",
+  goal: p.goal === "buy" ? "想買房" : p.goal === "rent" ? "先租得穩" : "還不確定",
+}[k])).join("、");
+
+// --- 每一題怎麼問 ---
+const Q = {
+  age: { q: "先從簡單的開始：你幾歲？", chips: [["20–24歲", 22], ["25–29歲", 27], ["30–34歲", 32], ["35–39歲", 37], ["40–49歲", 44]].map(([l, v]) => chip(l, "set", { age: v })) },
+  household: { q: "你跟誰住？新婚、有小孩的家庭補貼會加碼。", chips: [chip("自己一個人", "set", { household: { marital: "single", householdSize: 1, minorChildren: 0 } }), chip("跟伴侶", "set", { household: { marital: "married", householdSize: 2, minorChildren: 0 } }), chip("新婚2年內", "set", { household: { marital: "newlywed", householdSize: 2, minorChildren: 0 } }), chip("有1個孩子", "set", { household: { marital: "married", householdSize: 3, minorChildren: 1 } }), chip("有2個孩子", "set", { household: { marital: "married", householdSize: 4, minorChildren: 2 } })] },
+  income: { q: () => (state.profile.householdSize > 1 ? "全家每月收入大約多少？選區間或直接打數字都可以。" : "你每月收入大約多少？選區間或直接打數字都可以。"), chips: [[30000, "3萬左右"], [40000, "4萬"], [50000, "5萬"], [60000, "6萬"], [80000, "8萬"], [100000, "10萬以上"]].map(([v, l]) => chip(l, "set", { income: v })) },
+  savings: { q: "現在存款大約多少？這會決定頭期款要存幾年。", chips: [[100000, "10萬以下"], [300000, "30萬"], [500000, "50萬"], [1000000, "100萬"], [2000000, "200萬以上"]].map(([v, l]) => chip(l, "set", { savings: v })) },
+  debt: { q: "每月有在還的貸款嗎？車貸、學貸、信貸都算。", chips: [[0, "沒有"], [3000, "3千左右"], [8000, "8千左右"], [15000, "1萬5左右"]].map(([v, l]) => chip(l, "set", { debt: v })) },
+  work: { q: "你在哪一區上班？我會用它來算通勤範圍。", chips: HUBS.map((h) => chip(h, "set", { work: h })) },
+  commute: { q: "通勤最多能接受多久？", chips: [20, 30, 40, 60].map((m) => chip(`${m}分鐘`, "set", { commute: m })) },
+  housing: { q: "你現在住哪裡？如果在租屋，直接告訴我月租就好。", chips: [chip("住家裡", "set", { housing: { currentRent: 0, ownsHouse: false } }), ...[[9000, "租屋，1萬內"], [13000, "租屋，1萬3"], [17000, "租屋，1萬7"], [22000, "租屋，2萬2"]].map(([v, l]) => chip(l, "set", { housing: { currentRent: v, ownsHouse: false } })), chip("已經有房子", "set", { housing: { currentRent: 0, ownsHouse: true } })] },
+  goal: { q: "最後一題：接下來你比較想？", chips: [chip("先租得穩", "set", { goal: "rent" }), chip("存錢買房", "set", { goal: "buy" }), chip("還不確定", "set", { goal: "undecided" })] },
+};
+function askNext() {
+  const k = SLOTS.find((s) => !state.filled.has(s));
+  if (!k) return finishCollect();
+  state.pending = k;
+  const q = Q[k], left = SLOTS.filter((s) => !state.filled.has(s)).length;
+  bot(`${typeof q.q === "function" ? q.q() : q.q}<span class="left">還有${left}題</span>`, { chips: [...q.chips, chip("跳過", "skip")] });
+}
+
+// --- 收集完：打開儀表板，開始滾動式回饋 ---
+const yr = (y) => (y == null ? null : Math.round(y * 10) / 10);
+const snap = (p) => { const c = E.pathCard(p); const sub = c.rent.status !== E.NO ? c.rent.figures.amount || 0 : 0; return { rent: c.a.affordableRent, save: c.a.monthlySaving, years: yr(c.plan.years), loan: c.a.safeLoan, sub, verdict: c.verdict, card: c }; };
+function finishCollect() {
+  state.pending = null;
+  const first = !state.done;
+  const s = snap(state.profile), p = state.profile;
+  const over = p.currentRent && p.currentRent > s.rent;
+  const go = () => {
+    state.done = true;
+    bot(`我幫你整理好了，右邊（手機請點「儀表板」）就是你的居住儀表板。<br><b>${s.verdict}</b>：居住支出建議在每月<b>${fmt(s.rent)}元</b>以內，照這樣每月可以存<b>${fmt(s.save)}元</b>${s.years ? `，大約<b>${s.years}年</b>存到頭期款` : ""}。`,
+      { mood: over ? "worried" : "happy", chips: nextChips() });
+    if (over) bot(`不過你現在月租${fmt(p.currentRent)}元，比安心上限多${fmt(p.currentRent - s.rent)}元。要不要我幫你找通勤範圍內、比較剛好的房子？`, { mood: "worried" });
+    const top = P.ranked(p, s.card).find((x) => x.status !== E.NO && x.value > 0);
+    if (top) bot(`另外，你可能可以用「${top.short}」：${top.headline}。在「政策」分頁看得到判斷依據。`, { mood: "happy" });
+    state.chips = nextChips();
+  };
+  if (first) wipe(() => { go(); render(); showDash("route"); }); else go();
+}
+function nextChips() {
+  const p = state.profile;
+  return [chip("幫我找房", "ask", "找房"), chip("我能申請哪些補助？", "ask", "補助"), chip("如果月收入多5千？", "ask", "如果月薪多5000"),
+    chip(p.goal === "rent" ? "租多久比較划算？" : "買房要存多久？", "ask", "頭期款"), chip("升息會怎樣？", "ask", "升息"), chip("抽一張人生事件卡", "ask", "事件"), chip("貼物件給我健檢", "ask", "健檢")];
+}
+
+// --- 數字變化說明 ---
+function deltaText(a, b) {
+  const out = [];
+  if (a.rent !== b.rent) out.push(`安心租金上限 ${fmt(a.rent)} → <b>${fmt(b.rent)}元</b>`);
+  if (a.save !== b.save) out.push(`每月可存 ${fmt(a.save)} → <b>${fmt(b.save)}元</b>`);
+  if (a.years !== b.years) out.push(`存到頭期款 ${a.years ?? "-"} → <b>${b.years ?? "-"}年</b>`);
+  if (a.loan !== b.loan) out.push(`安心房貸額度 ${wan(a.loan)} → <b>${wan(b.loan)}</b>`);
+  if (a.sub !== b.sub) out.push(`租金補貼 ${fmt(a.sub)} → <b>${fmt(b.sub)}元/月</b>`);
+  return out.length ? `<ul class="delta">${out.map((x) => `<li>${x}</li>`).join("")}</ul>` : "主要數字沒有變。";
+}
+
+// --- 收集完之後的問答 ---
+function answer(text) {
+  const p = state.profile, t = text;
+  const s = snap(p), c = s.card;
+  // 假設情境：「如果…」先試算，不直接改
+  // 物件健檢：貼上物件資訊
+  if (/坪/.test(t) && /(月租|總價|租金|萬)/.test(t)) return checkInChat(t, p, c);
+  if (/(如果|假如|要是|假設)/.test(t)) {
+    let rest = t, q = { ...p };
+    const inc = t.match(new RegExp("(多|加|增加|提高|漲|少|減少|降)\\s*" + NUM));
+    if (inc) {
+      const v = money(inc[2], inc[3], inc[4]) * (/少|減|降/.test(inc[1]) ? -1 : 1);
+      if (/(房租|租金)/.test(t)) q.currentRent = Math.max(0, (p.currentRent || 0) + v);
+      else if (/(存款|存)/.test(t)) q.savings = Math.max(0, p.savings + v);
+      else { q.monthlyIncome = Math.max(0, p.monthlyIncome + v); if (p.householdIncome) q.householdIncome = Math.max(0, p.householdIncome + v); }
+      rest = t.replace(inc[0], "");
+    }
+    applyFacts(q, parse(rest));
+    const mv = /搬|住到|換到|住在/.test(t) && ALL_D.find((x) => t.includes(x.replace("區", "")));
+    if (mv) {
+      const D = E.ctx.district(mv), cm = E.ctx.commute(mv, p.workDistrict), ping = Math.floor(s.rent / D.rent_per_ping);
+      bot(`${mv}的實價登錄行情（近12個月）：每坪月租約${fmt(D.rent_per_ping)}元、每坪房價約${D.price_per_ping_wan}萬。<br>以你的安心上限${fmt(s.rent)}元，在那裡大約租得到<b>${ping}坪</b>${cm != null ? `，到${p.workDistrict}約<b>${cm}分鐘</b>${cm > p.maxCommute ? `，超過你設定的${p.maxCommute}分鐘` : ""}` : ""}。`, { mood: cm != null && cm > p.maxCommute ? "worried" : "happy", chips: nextChips() });
+      if (!inc && !Object.keys(parse(rest)).filter((k) => k !== "work").length) return;
+    }
+    const s2 = snap(q);
+    state.whatIf = q;
+    bot(`我先幫你試算，還沒有改你的資料：${deltaText(s, s2)}`, { mood: s2.save > s.save ? "happy" : s2.save < s.save ? "worried" : "idle", chips: [chip("套用這個情境", "applyWhatIf"), chip("先不要", "ask", "不用")] });
+    return;
+  }
+  // 直接更新條件：「我加薪了，月薪6萬」
+  const f = parse(t), keys = Object.keys(f).filter((k) => k !== "rent" || !f.housing);
+  if (keys.length) {
+    const before = s, ks = applyFacts(p, f);
+    ks.forEach((k) => state.filled.add(k));
+    const after = snap(p);
+    bot(`收到，已經更新：${echo(p, ks)}。${deltaText(before, after)}`, { mood: after.save >= before.save ? "happy" : "worried", chips: nextChips() });
+    return;
+  }
+  if (/不用|先不要|算了/.test(t)) { state.whatIf = null; bot("好，維持原本的資料。還想看什麼？", { chips: nextChips() }); return; }
+  if (/(找房|物件|推薦|房子|租哪|住哪)/.test(t)) {
+    const recs = E.recommend(p, "rent", 3, c.a);
+    bot(recs.length ? `我在「找房」分頁幫你標出通勤${p.maxCommute}分鐘內、付得起的物件。前三名：${recs.map((r, i) => `<br>${i + 1}. ${r.listing.title.replace("【模擬】", "")}，${fmt(r.listing.rent)}元，到${p.workDistrict}約${r.commute}分鐘`).join("")}` : "通勤範圍內暫時沒有付得起的物件，可以放寬通勤時間或預算再試試。", { mood: recs.length ? "happy" : "brake", chips: nextChips() });
+    showDash("map"); return;
+  }
+  if (/(補助|補貼|社宅|社會住宅|青安|政策|抵稅|扣除額|包租|代管|利息)/.test(t)) {
+    const list = P.ranked(p, c); const key = [["社宅|社會住宅", "social"], ["青安", "youth3"], ["抵稅|扣除額|報稅", "rentTax"], ["包租|代管", "lease"], ["租補|租金補貼", "rent300"], ["利息", "buyInterest"]].find(([re]) => new RegExp(re).test(t));
+    const pick = key ? list.filter((x) => x.id === key[1]) : list.filter((x) => x.status !== E.NO).slice(0, 4);
+    bot(`${key ? "" : "依你的條件，最值得先看的是："}${pick.map((x) => `<div class="pol-mini">${statusTag(x.status)}<b>${x.short}</b>：${x.headline}<div class="muted">${x.summary}</div></div>`).join("")}`, { mood: "happy", chips: nextChips() });
+    showDash("policies"); return;
+  }
+  if (/(多久|幾年|頭期款|存多少|划算)/.test(t)) {
+    const pl = c.plan;
+    bot(pl.years ? `以安心額度來看，目標房價約${wan(pl.targetPrice)}，頭期款要${wan(pl.need)}。你每月可存${fmt(c.a.monthlySaving)}元，大約<b>${yr(pl.years)}年</b>存到。想快一點，可以試試問我「如果月收入多5千？」` : `你的存款已經夠頭期款了，接下來看的是月付能不能撐住。`, { chips: nextChips() });
+    showDash("route"); return;
+  }
+  if (/(升息|利率|煞車|最多能借|借多少)/.test(t)) {
+    bot(`銀行最多可能借你${wan(c.a.bankMaxLoan)}，但我建議${wan(c.a.safeLoan)}就好。差額看起來像機會，其實是升息時的風險：利率加1%，最高額度的月付會吃掉收入的更大比例。在「路線」分頁下面的「安心煞車」看得到比較。`, { mood: "brake", chips: nextChips() });
+    showDash("route"); return;
+  }
+  if (/(事件|抽卡|人生)/.test(t)) {
+    const pool = E.EVENTS.filter((x) => x.key !== state.event), ev = pool[Math.floor(Math.random() * pool.length)];
+    state.event = ev.key;
+    const [, msg] = E.applyEvent(p, ev.key), good = ev.kind !== "逆風";
+    bot(`抽到「${ev.name}」！${msg}<br>在「養成」分頁看它怎麼影響你的安心分數。`, { mood: good ? "happy" : "worried", chips: nextChips() });
+    showDash("game"); return;
+  }
+  if (/(健檢|這間|這個物件)/.test(t) && !/坪|月租|總價/.test(t)) { bot("把物件資訊直接貼給我，例如「板橋區 2房 22坪 屋齡28年 有電梯 月租19500元」，我幫你看價格合不合理、是不是頂加、會不會超過安心線。"); return; }
+  if (/(重新|重來|清除)/.test(t)) { reset(); return; }
+  if (window.HN_LLM_ENDPOINT) { llm(t); return; }
+  bot("這個我還在學。你可以問我：能租多少、怎麼找房、能申請哪些補助、買房要存多久，或用「如果…」試算不同情境。", { chips: nextChips() });
+}
+function checkInChat(t, p, c) {
+  const x = E.parseListing(t), L = { kind: x.kind || "rent", district: x.district || p.workDistrict, ping: x.ping || 20, age: x.age ?? 20, rent: x.rent || 0, price: x.price || 0, households: x.households || 20, community_fund: 0, rooftop_addition: x.rooftop_addition, elevator: x.elevator, has_committee: x.has_committee };
+  const r = E.checkListing(p, L, c.a);
+  state.checkText = t; state.sample = null; state.tool = "check";
+  bot(`我看了一下這間：<b>${r.affordable ? "在安心線內" : "超過安心線"}</b>，居住支出約占收入${pct(r.costRatio || 0)}${r.fairness ? `，價格${r.fairness}` : ""}。${r.reasons ? `<ul>${r.reasons.slice(0, 4).map((z) => `<li>${z}</li>`).join("")}</ul>` : ""}${(r.flags || []).map((z) => `<div class="flag-inline">${z}</div>`).join("")}`, { mood: !r.affordable || (r.flags || []).length ? "brake" : "happy", chips: nextChips() });
+  showDash("tools");
+}
+async function llm(t) {
+  try {
+    const res = await fetch(window.HN_LLM_ENDPOINT, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message: t, card: E.explain(E.pathCard(state.profile)) }) });
+    const j = await res.json(); bot(esc2(j.reply || "我先不回答這題。"), { chips: nextChips() });
+  } catch { bot("連不上說明服務，先用規則回答：你可以問我能租多少、補助或找房。", { chips: nextChips() }); }
+  render();
+}
+
+// --- 使用者輸入 ---
+function handleText(text) {
+  if (!text.trim()) return;
+  me(text);
+  reply(() => {
+    if (state.done) return answer(text);
+    if (/示範|demo/i.test(text)) return demoPick();
+    const f = parse(text), ks = applyFacts(state.profile, f);
+    ks.forEach((k) => state.filled.add(k));
+    if (ks.length) bot(`好，我記下了：${echo(state.profile, ks)}。`, { mood: "happy" });
+    else if (state.pending === "work" && ALL_D.some((d) => text.includes(d.replace("區", "")))) bot(`原型目前先支援${HUBS.join("、")}這5個就業中心，選最接近的一個就好。`, { mood: "worried" });
+    else if (state.pending) bot(`我沒聽懂，可以點下面的選項，或換個說法，例如「${{ age: "28歲", household: "我新婚", income: "月薪5萬", savings: "存了40萬", debt: "沒有貸款", work: "在板橋上班", commute: "通勤40分鐘", housing: "月租1萬5", goal: "想買房" }[state.pending]}」。`, { mood: "worried", chips: state.chips });
+    if (ks.length || !state.pending) askNext();
+  });
+}
+function handleChip(c) {
+  me(c.label);
+  reply(() => {
+    if (c.act === "start") { state.linked = false; bot("沒問題，我們一題一題來。你也隨時可以直接打一整句。"); askNext(); }
+    else if (c.act === "link") {
+      bot(`授權後我會讀取這三項（原型示範，資料是模擬的）：<ul><li>近6個月平均薪轉收入</li><li>存款餘額</li><li>每月貸款金額</li></ul>不會讀取交易明細或其他銀行的帳戶。`, { chips: [chip("同意帶入", "linkOk"), chip("不要，我自己說", "start")] });
+    } else if (c.act === "linkOk") {
+      Object.assign(state.profile, MOCK_ACCOUNT, { householdIncome: null }); state.linked = true;
+      ["income", "savings", "debt"].forEach((k) => state.filled.add(k));
+      bot(`帶入完成：近6個月平均薪轉<b>${fmt(MOCK_ACCOUNT.monthlyIncome)}元</b>、存款<b>${wan(MOCK_ACCOUNT.savings)}</b>、${MOCK_ACCOUNT.monthlyDebt ? `每月貸款${fmt(MOCK_ACCOUNT.monthlyDebt)}元` : "沒有貸款"}。省了3題！`, { mood: "happy" });
+      askNext();
+    } else if (c.act === "demo") demoPick();
+    else if (c.act === "persona") {
+      const x = PERSONAS.find((z) => z.id === c.extra);
+      state.profile = E.defaultProfile(x.p); SLOTS.forEach((k) => state.filled.add(k)); state.persona = x.id;
+      bot(`好，用「${x.label}」示範：${x.sub}。`); finishCollect();
+    } else if (c.act === "set") {
+      const ks = applyFacts(state.profile, c.extra); ks.forEach((k) => state.filled.add(k));
+      if (state.done) { answer(""); bot(`已更新：${echo(state.profile, ks)}。`, { chips: nextChips() }); } else askNext();
+    } else if (c.act === "skip") { state.filled.add(state.pending); askNext(); }
+    else if (c.act === "applyWhatIf" && state.whatIf) {
+      const before = snap(state.profile); state.profile = state.whatIf; state.whatIf = null;
+      bot(`已經套用，儀表板也更新了。${deltaText(before, snap(state.profile))}`, { mood: "happy", chips: nextChips() });
+    } else if (c.act === "ask") answer(c.extra);
+  });
+}
+function demoPick() { bot("選一位示範人物：", { chips: PERSONAS.map((x) => chip(`${x.label}（${x.sub}）`, "persona", x.id)) }); }
+function reset() {
+  Object.assign(state, { profile: E.defaultProfile({ name: "你" }), chat: [], filled: new Set(), pending: null, done: false, linked: false, whatIf: null, view: "chat", tab: "route", event: null, choseSafe: false });
+  bot("嗨，我是<b>探探</b>，你的居住安心助手。<br>回答幾個問題，我會幫你算出：租多少才安心、每月該存多少、什麼時候買得起，還有通勤範圍內適合的房子。");
+  bot("你可以一題一題點選，也可以直接打一句話，例如：<br><span class=\"eg\">「28歲，月薪5萬，存了40萬，在中山上班，現在月租1萬6」</span>", { chips: [chip("用帳戶資料帶入（模擬）", "link"), chip("一題一題來", "start"), chip("看示範人物", "demo")] });
+}
+
+// --- 事件綁定 ---
+function selectPin(id) { state.sel = id; renderDash(); }
 document.addEventListener("keydown", (e) => {
   const g = e.target.closest && e.target.closest("[data-pin]");
   if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); selectPin(g.dataset.pin); document.querySelector(`[data-pin="${g.dataset.pin}"]`)?.focus(); }
 });
+$("#composer").addEventListener("submit", (e) => { e.preventDefault(); const v = $("#chatInput").value; $("#chatInput").value = ""; handleText(v); });
 document.addEventListener("click", (e) => {
   const g = e.target.closest("[data-pin]");
   if (g) { selectPin(g.dataset.pin); return; }
-  const wp = e.target.closest("path[data-work]");
-  const t = wp || e.target.closest("button");
+  const t = e.target.closest("button");
   if (!t) return;
   const ds = t.dataset;
-  if (ds.go) { if (ds.go === "link") { state.linkPhase = "ask"; } go(ds.go); return; }
-  if (ds.act === "link") { state.linkPhase = "loading"; render(); enter("enter-pop"); setTimeout(() => { if (state.linkPhase === "loading") { state.linkPhase = "done"; render(); enter("enter-pop"); } }, 1400); return; }
-  if (ds.act === "linkOk") { Object.assign(state.profile, MOCK_ACCOUNT, { householdIncome: null, name: "你" }); state.linked = true; state.persona = null; go("ask", 0); return; }
-  if (ds.act === "linkNo" || ds.act === "nolink") { state.linked = false; state.profile.name = "你"; state.persona = null; go("ask", 0); return; }
-  if (ds.act === "linkBack") { state.linkPhase = "ask"; render(); enter("enter-left"); return; }
-  if (ds.act === "qBack") { if (state.q > 0) go("ask", state.q - 1); else go("link"); return; }
-  if (ds.act === "qSkip") { nextQ(); return; }
-  if (ds.ans != null) {
-    const q = activeQs()[state.q], o = q.options[+ds.ans]; state.ans[q.key] = +ds.ans;
-    if (o.apply) { o.apply(state.profile); if (q.key === "household" && state.linked) state.profile.householdIncome = null; setTimeout(nextQ, 180); }
-    render(); return;
-  }
-  if (ds.fans != null) { const q = activeQs()[state.q]; state.ans[q.key + "F"] = +ds.fans; q.follow.options[+ds.fans].apply(state.profile); render(); setTimeout(nextQ, 180); return; }
-  if (ds.work) { state.profile.workDistrict = ds.work; state.ans.work = ds.work; render(); return; }
-  if (ds.commute) { state.profile.maxCommute = +ds.commute; state.ans.commute = +ds.commute; render(); setTimeout(nextQ, 180); return; }
-  if (ds.tool) { state.tool = ds.tool; render(); enter("enter-pop"); return; }
-  if (ds.persona) { state.persona = ds.persona; state.profile = E.defaultProfile(PERSONAS.find((x) => x.id === ds.persona).p); state.event = null; state.choseSafe = false; go("route"); return; }
-  else if (t.dataset.act === "safe") state.choseSafe = true;
-  else if (t.dataset.act === "claim") { state.profile.claimedSubsidy = true; renderForm(); }
-  else if (t.dataset.act === "auto") { state.profile.autoSaving = true; renderForm(); }
-  else if (t.dataset.act === "draw") { const pool = E.EVENTS.filter((x) => x.key !== state.event); state.event = pool[Math.floor(Math.random() * pool.length)].key; }
-  else if (t.dataset.kind) state.kind = t.dataset.kind;
-  else if (t.dataset.mapkind) { state.mapKind = t.dataset.mapkind; state.sel = null; }
-  else if (t.dataset.sel) state.sel = t.dataset.sel;
-  else if (t.dataset.act === "tocheck") {
-    const L = DATA.listings.find((x) => x.id === t.dataset.id);
+  if (ds.chip != null) { const c = state.chips[+ds.chip]; state.chips = []; handleChip(c); return; }
+  if (ds.view) { state.view = ds.view; render(); window.scrollTo(0, 0); if (ds.view === "dash") { enter($("#dash")); if (state.tab === "map") { fitKey = ""; setTimeout(() => { renderDash(); LM && LM.invalidateSize(); }, 80); } } else enter($("#chat")); return; }
+  if (ds.tab) { setTab(ds.tab); return; }
+  if (t.id === "fab") { state.view = "chat"; render(); enter($("#chat")); return; }
+  if (ds.tool) { state.tool = ds.tool; renderDash(); enter($("#tools-body")); return; }
+  if (ds.act === "safe") { state.choseSafe = true; bot("你選了建議額度。升息時你還有餘裕，這是很穩的決定。", { mood: "happy", chips: nextChips() }); }
+  else if (ds.act === "claim") { state.profile.claimedSubsidy = true; }
+  else if (ds.act === "auto") { state.profile.autoSaving = true; }
+  else if (ds.act === "draw") { const pool = E.EVENTS.filter((x) => x.key !== state.event); state.event = pool[Math.floor(Math.random() * pool.length)].key; }
+  else if (ds.kind) state.kind = ds.kind;
+  else if (ds.mapkind) { state.mapKind = ds.mapkind; state.sel = null; }
+  else if (ds.sel) state.sel = ds.sel;
+  else if (ds.act === "tocheck") {
+    const L = DATA.listings.find((x) => x.id === ds.id);
     state.checkText = `${L.district} ${L.room_type} ${L.ping}坪 屋齡${L.age}年 ${+L.elevator ? "有電梯" : "無電梯"} ${+L.rooftop_addition ? "頂樓加蓋 " : ""}共${L.households}戶 ${L.kind === "rent" ? `月租 ${L.rent}元` : `總價 ${L.price / 10000}萬`}`;
-    state.sample = null; state.tool = "check"; go("tools"); return;
+    state.sample = null; state.tool = "check"; setTab("tools"); return;
   }
-  else if (t.dataset.sample) { state.sample = t.dataset.sample; state.checkText = SAMPLES[t.dataset.sample]; }
+  else if (ds.sample) { state.sample = ds.sample; state.checkText = SAMPLES[ds.sample]; }
   else return;
   const y = window.scrollY; render(); window.scrollTo(0, y);
 });
-
 document.addEventListener("change", (e) => {
   const el = e.target;
-  if (el.dataset.k) {
-    const k = el.dataset.k;
-    state.profile[k] = el.type === "checkbox" ? el.checked : el.type === "number" ? (el.value === "" ? null : +el.value) : el.value;
-  } else if (el.dataset.r) {
-    const k = el.dataset.r; state.repair[k] = el.type === "checkbox" ? el.checked : el.type === "number" ? +el.value : el.value;
-  } else return;
-  const y = window.scrollY; render(); window.scrollTo(0, y);
+  if (!el.dataset.r) return;
+  const k = el.dataset.r; state.repair[k] = el.type === "checkbox" ? el.checked : el.type === "number" ? +el.value : el.value;
+  renderDash();
 });
-
 document.addEventListener("input", (e) => {
   if (e.target.id !== "checkText") return;
   state.checkText = e.target.value; state.sample = null;
   clearTimeout(window._t); window._t = setTimeout(() => {
-    const pos = e.target.selectionStart, y = window.scrollY; render();
-    const ta = $("#checkText"); ta.focus(); ta.setSelectionRange(pos, pos); window.scrollTo(0, y);
+    const pos = e.target.selectionStart; renderDash();
+    const ta = $("#checkText"); ta.focus(); ta.setSelectionRange(pos, pos);
   }, 500);
 });
 
-if (!location.hash) history.replaceState(null, "", "#/start");
-route();
+reset();
+render();

@@ -93,16 +93,20 @@ export function rentSubsidy(p, city, rent = null, legal = null) {
     res.figures.cap = Math.trunc(cap); res.figures.perPerson = Math.trunc(per);
     if (per > cap) { fail = true; res.reasons.push(`家庭每人每月平均所得${fmt(per)}元，高於門檻${fmt(cap)}元`); }
     else res.reasons.push(`家庭每人每月平均所得${fmt(per)}元，低於門檻${fmt(cap)}元${marriageOrChild(p) ? "（婚育家庭放寬為3.5倍）" : ""}`);
-    if (!caps.verified) res.demo.push("所得門檻為112年數字，待更新為115年公告");
   }
   if (legal === false) { fail = true; res.reasons.push("承租的不是合法住宅（頂樓加蓋、違建不能補貼）"); }
   else if (legal === null) res.missing.push("承租的房子是否為合法住宅（頂樓加蓋不行）");
-  const base = city ? DATA.rent.base_amount_monthly[city] : null;
-  if (base) {
-    let bonus = (p.marital === "newlywed" ? R.newlywed_bonus : 0) + R.per_child_bonus * p.minorChildren;
-    let amt = base * (1 + bonus); if (rent) amt = Math.min(amt, rent);
-    res.figures.amount = Math.trunc(amt);
-    if (!DATA.rent.base_amount_monthly.verified) res.demo.push("補貼金額為示意值，待依國土署金額表更新");
+  const T = city ? DATA.rent.base_amount_monthly.tiers?.[city] : null, M = DATA.rent.multipliers;
+  if (T) {
+    // 第三級：單身、未滿40歲、無弱勢身分；第一級需低收／中低收身分（本工具不判斷），其餘第二級
+    const single = p.householdSize <= 1 && p.age < 40, tier = single ? 2 : 1, base = T[tier];
+    const k = p.minorChildren || 0;
+    const mult = Math.max(1, single ? M.single_youth : 1, p.marital === "newlywed" ? M.newlywed : 1,
+      k > 0 ? (M.child[Math.min(k, 3) - 1] + Math.max(0, k - 3) * M.child_extra_each) : 1);
+    let amt = base * mult; if (rent) amt = Math.min(amt, rent);
+    res.figures.amount = Math.trunc(amt); res.figures.base = base; res.figures.mult = mult; res.figures.tier = ["第一級", "第二級", "第三級"][tier];
+    res.reasons.push(`${city}${res.figures.tier}每月${fmt(base)}元${mult > 1 ? `，加碼${mult}倍` : ""}`);
+    if (p.marital === "newlywed") res.demo.push("115年起登記結婚的新婚家庭加碼為1.5倍；新生兒家庭另有加碼100%，以實際租金為上限");
   }
   res.status = fail ? NO : res.missing.length ? MAYBE : OK;
   return res;
