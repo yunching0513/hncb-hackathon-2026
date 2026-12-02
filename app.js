@@ -536,14 +536,41 @@ function go(screen, q) {
   const h = screen === "ask" ? `#/ask/${q ?? 0}` : `#/${screen}`;
   if (location.hash !== h) location.hash = h; else route();
 }
+// ---------- 可愛轉場 ----------
+// 大段落切換：三塊方塊幕落下、小屋跳一下；問答之間：卡片左右滑入；分頁之間：彈跳出現。
+const RESULT = ["route", "map", "game", "tools"];
+const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let wiping = false;
+function enter(cls) {
+  const el = document.querySelector(`.screen[data-screen="${state.screen}"]`);
+  if (!el || reduceMotion()) return;
+  el.classList.remove("enter-right", "enter-left", "enter-pop"); void el.offsetWidth; el.classList.add(cls);
+  el.addEventListener("animationend", () => el.classList.remove(cls), { once: true });
+}
+function wipe(swap) {
+  const w = $("#wipe");
+  if (reduceMotion() || wiping) { swap(); return; }
+  wiping = true; w.className = "in";
+  setTimeout(() => { swap(); w.className = "out"; }, 430);
+  setTimeout(() => { w.className = ""; wiping = false; }, 900);
+}
 function route() {
   const [, scr = "start", n] = location.hash.split("/");
   const ok = ["start", "link", "ask", "route", "map", "game", "tools"].includes(scr) ? scr : "start";
-  const prev = state.screen; state.screen = ok; if (ok === "ask") state.q = +n || 0;
-  if (ok === "map" && prev !== "map") fitKey = "";
-  if (ok !== "link" && state.linkPhase === "loading") state.linkPhase = "ask";
-  render(); if (prev !== ok || ok === "ask") window.scrollTo(0, 0);
-  if (ok === "map" && LM) setTimeout(() => LM && LM.invalidateSize(), 50);
+  const prev = state.screen, prevQ = state.q, nextQ = ok === "ask" ? +n || 0 : state.q;
+  const show = () => {
+    state.screen = ok; state.q = nextQ;
+    if (ok === "map" && prev !== "map") fitKey = "";
+    if (ok !== "link" && state.linkPhase === "loading") state.linkPhase = "ask";
+    render(); if (prev !== ok || ok === "ask") window.scrollTo(0, 0);
+    if (ok === "map" && LM) setTimeout(() => LM && LM.invalidateSize(), 50);
+  };
+  const first = !document.body.dataset.ready; document.body.dataset.ready = "1";
+  if (first) { show(); return; }
+  if (prev === "ask" && ok === "ask") { show(); enter(nextQ < prevQ ? "enter-left" : "enter-right"); }
+  else if (RESULT.includes(prev) && RESULT.includes(ok)) { show(); enter("enter-pop"); }
+  else if (prev === ok) { show(); enter("enter-pop"); }
+  else wipe(show);
 }
 window.addEventListener("hashchange", route);
 
@@ -560,10 +587,10 @@ document.addEventListener("click", (e) => {
   if (!t) return;
   const ds = t.dataset;
   if (ds.go) { if (ds.go === "link") { state.linkPhase = "ask"; } go(ds.go); return; }
-  if (ds.act === "link") { state.linkPhase = "loading"; render(); setTimeout(() => { if (state.linkPhase === "loading") { state.linkPhase = "done"; render(); } }, 1400); return; }
+  if (ds.act === "link") { state.linkPhase = "loading"; render(); enter("enter-pop"); setTimeout(() => { if (state.linkPhase === "loading") { state.linkPhase = "done"; render(); enter("enter-pop"); } }, 1400); return; }
   if (ds.act === "linkOk") { Object.assign(state.profile, MOCK_ACCOUNT, { householdIncome: null, name: "你" }); state.linked = true; state.persona = null; go("ask", 0); return; }
   if (ds.act === "linkNo" || ds.act === "nolink") { state.linked = false; state.profile.name = "你"; state.persona = null; go("ask", 0); return; }
-  if (ds.act === "linkBack") { state.linkPhase = "ask"; render(); return; }
+  if (ds.act === "linkBack") { state.linkPhase = "ask"; render(); enter("enter-left"); return; }
   if (ds.act === "qBack") { if (state.q > 0) go("ask", state.q - 1); else go("link"); return; }
   if (ds.act === "qSkip") { nextQ(); return; }
   if (ds.ans != null) {
@@ -574,7 +601,7 @@ document.addEventListener("click", (e) => {
   if (ds.fans != null) { const q = activeQs()[state.q]; state.ans[q.key + "F"] = +ds.fans; q.follow.options[+ds.fans].apply(state.profile); render(); setTimeout(nextQ, 180); return; }
   if (ds.work) { state.profile.workDistrict = ds.work; state.ans.work = ds.work; render(); return; }
   if (ds.commute) { state.profile.maxCommute = +ds.commute; state.ans.commute = +ds.commute; render(); setTimeout(nextQ, 180); return; }
-  if (ds.tool) { state.tool = ds.tool; render(); return; }
+  if (ds.tool) { state.tool = ds.tool; render(); enter("enter-pop"); return; }
   if (ds.persona) { state.persona = ds.persona; state.profile = E.defaultProfile(PERSONAS.find((x) => x.id === ds.persona).p); state.event = null; state.choseSafe = false; go("route"); return; }
   else if (t.dataset.act === "safe") state.choseSafe = true;
   else if (t.dataset.act === "claim") { state.profile.claimedSubsidy = true; renderForm(); }

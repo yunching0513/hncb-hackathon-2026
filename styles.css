@@ -345,3 +345,47 @@ details.more[open]{padding-bottom:12px}
 .why-d>summary{cursor:pointer;color:var(--blueink);font-weight:500;font-size:15px;min-height:36px;display:flex;align-items:center}
 .mapwrap{gap:16px}
 @media (max-width:860px){.mapwrap #mapPanel{order:2}}
+
+/* ===== 可愛轉場 ===== */
+#wipe{position:fixed;inset:0;z-index:3000;pointer-events:none;display:grid;grid-template-columns:repeat(3,1fr);visibility:hidden}
+#wipe.in,#wipe.out{visibility:visible;pointer-events:all}
+#wipe>span{display:block;transform:translateY(-101%)}
+#wipe>span:nth-child(1){background:var(--skyblue)}
+#wipe>span:nth-child(2){background:var(--deep)}
+#wipe>span:nth-child(3){background:var(--skyblue)}
+#wipe.in>span{animation:wipeIn .42s cubic-bezier(.5,0,.2,1) both}
+#wipe.out>span{animation:wipeOut .44s cubic-bezier(.6,0,.3,1) both}
+#wipe>span:nth-child(2){animation-delay:.06s}
+#wipe>span:nth-child(3){animation-delay:.12s}
+@keyframes wipeIn{from{transform:translateY(-101%)}to{transform:translateY(0)}}
+@keyframes wipeOut{from{transform:translateY(0)}to{transform:translateY(101%)}}
+.wipe-mark{position:absolute;left:50%;top:50%;width:72px;height:72px;margin:-36px 0 0 -36px;background:var(--white);border:3px solid var(--deep);display:grid;place-items:center;transform:scale(0)}
+.wipe-mark .icon{width:40px;height:40px;stroke-width:2.4}
+#wipe.in .wipe-mark{animation:markPop .5s .18s cubic-bezier(.3,1.6,.5,1) both}
+#wipe.out .wipe-mark{animation:markHop .32s cubic-bezier(.5,0,.8,.4) both}
+@keyframes markPop{0%{transform:scale(0) rotate(-45deg)}70%{transform:scale(1.15) rotate(6deg)}100%{transform:scale(1) rotate(0)}}
+@keyframes markHop{0%{transform:scale(1) translateY(0)}40%{transform:scale(1.05,.9) translateY(6px)}100%{transform:scale(.2) translateY(-120px)}}
+
+.screen.enter-right{animation:inRight .38s cubic-bezier(.3,1.35,.5,1) both}
+.screen.enter-left{animation:inLeft .38s cubic-bezier(.3,1.35,.5,1) both}
+.screen.enter-pop{animation:popIn .42s cubic-bezier(.3,1.5,.5,1) both}
+@keyframes inRight{from{opacity:0;transform:translateX(48px)}to{opacity:1;transform:none}}
+@keyframes inLeft{from{opacity:0;transform:translateX(-48px)}to{opacity:1;transform:none}}
+@keyframes popIn{0%{opacity:0;transform:translateY(18px) scale(.97)}100%{opacity:1;transform:none}}
+
+/* 分頁圖示跳一下、按鈕壓下去回彈、進度格亮起 */
+.tabbar a[aria-current="page"] .icon{animation:hop .5s cubic-bezier(.3,1.8,.5,1)}
+@keyframes hop{0%{transform:translateY(0)}35%{transform:translateY(-8px) rotate(-8deg)}70%{transform:translateY(1px)}100%{transform:none}}
+.chip,.btn,.ticket,.iconbtn,.tabbar a{transition:transform .12s ease}
+.chip:active,.btn:active,.ticket:active,.iconbtn:active{transform:scale(.95)}
+.chip[aria-pressed="true"]{animation:squish .35s cubic-bezier(.3,1.8,.5,1)}
+@keyframes squish{0%{transform:scale(.92)}100%{transform:scale(1)}}
+.prog span.now{animation:grow .5s cubic-bezier(.3,1.6,.5,1);transform-origin:left}
+@keyframes grow{from{transform:scaleX(.2)}to{transform:scaleX(1)}}
+.flow .gi.big{animation:bob 2.4s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+
+@media (prefers-reduced-motion:reduce){
+  #wipe{display:none}
+  .screen.enter-right,.screen.enter-left,.screen.enter-pop,.tabbar a[aria-current="page"] .icon,.chip[aria-pressed="true"],.prog span.now,.flow .gi.big{animation:none}
+}
