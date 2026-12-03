@@ -479,3 +479,26 @@ details.more[open]{padding-bottom:12px}
 .guide-bubble b{display:block;font-size:14px}
 .guide-worried,.guide-brake{background:#fff3df}
 @media (max-width:600px){.intro-card{flex-direction:column;align-items:flex-start;padding:8px 12px}.intro-card img{width:140px;height:140px;align-self:center}.intro-name{font-size:28px}.guide img{width:72px;height:72px}.chat-head img{width:72px;height:72px}}
+
+/* ===== 圓角版 ===== */
+:root{--r:14px;--r-sm:10px;--r-pill:999px}
+.card,.frame .card,.split,.split-bar,.consent,.linked,.gets,.workmap,.mapfig,.mapfig.leaf,.reclist,.bars,.scorebox,.event,.conclusion,.note,.flag,
+.bubble,.intro-card,.guide,.chat-head img,.edit-adv,details.more,.pol,.pol-list .card,.form,.leaflet-bar,.tribute,
+.composer input,.fab,.dash-tabs,.seg,.view-switch,.tool-seg,.legend i,.split-legend i{border-radius:var(--r)}
+.btn,.chip,.qchip,.iconbtn,.appbar-btn,.composer .btn,.seg button,.view-switch button,.tool-seg button{border-radius:var(--r-sm)}
+.status,.cat,.intro-tags span,.rank,.lf-work span,.bubble .eg,.left{border-radius:var(--r-pill)}
+.lf-pin{border-radius:10px}.lf-miss{border-radius:4px}.brand-mark,.gi{border-radius:var(--r-sm)}
+/* 外框內的分段：首尾按鈕跟著圓角，中間保持直角 */
+.seg,.dash-tabs,.view-switch,.tool-seg{overflow:hidden}
+.seg button,.view-switch button,.tool-seg button,.dash-tabs button{border-radius:0}
+.split-bar{overflow:hidden}
+.reclist{overflow:hidden}.reclist button{border-radius:0}
+.mapfig,.mapfig.leaf{overflow:hidden}
+.msg.bot .bubble{border-bottom-left-radius:4px}.msg.me .bubble{border-bottom-right-radius:4px}
+.leaflet-bar a:first-child{border-radius:var(--r-sm) var(--r-sm) 0 0!important}.leaflet-bar a:last-child{border-radius:0 0 var(--r-sm) var(--r-sm)!important}
+.prog span{border-radius:var(--r-pill)}
+.wipe-mark{border-radius:18px}
+.fab{border-radius:var(--r-pill);padding-right:16px}
+.fab img{border-radius:50%}
+.tickets,.route,.metrics{border-radius:var(--r);overflow:hidden}
+.route{overflow:visible}
