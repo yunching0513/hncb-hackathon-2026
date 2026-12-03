@@ -1,5 +1,6 @@
 // 居住安心導航：規則引擎（由Python版移植，邏輯一致）。資格與金額都在這裡算好，介面只負責呈現。
 import { DATA } from "./data.js";
+import { GEO } from "./geo.js";
 
 export const OK = "符合", MAYBE = "可能符合", NO = "不符合";
 const P = DATA.params;
@@ -9,11 +10,29 @@ export const ctx = {
   cityOf(d) { const r = this.district(d); return r ? r.city : null; },
   commute(home, work) {
     const r = DATA.commute.find((x) => x.home_district === home && x.work_district === work);
-    return r ? r.minutes : null;
+    if (r) return r.minutes;
+    return estCommute(home, work);
   },
+  // 是否為人工示意值（否則為距離粗估）
+  commuteEstimated(home, work) { return !DATA.commute.some((x) => x.home_district === home && x.work_district === work); },
   get districts() { return DATA.market.map((r) => r.district); },
-  get hubs() { return [...new Set(DATA.commute.map((r) => r.work_district))].sort(); },
+  get hubs() { return HUBS; },
 };
+
+// 主要工作地點（對話選項用）；任何一區都能當工作地點
+const HUBS = ["信義區", "中山區", "中正區", "內湖區", "南港區", "板橋區", "新莊區", "林口區", "桃園區", "中壢區", "仁愛區"];
+const _c = {};
+// 以行政區中心直線距離粗估通勤分鐘（以原有90筆人工示意值校準）：10公里內每公里2.8分、10至20公里1.8分、20公里以上1.0分（多半搭鐵路），偏遠山區加15分
+export function estCommute(home, work) {
+  const key = home + ">" + work; if (key in _c) return _c[key];
+  const a = GEO.districts.find((d) => d.name === home), b = GEO.districts.find((d) => d.name === work);
+  if (!a || !b) return (_c[key] = null);
+  if (home === work) return (_c[key] = 15);
+  const km = Math.hypot(a.cx - b.cx, a.cy - b.cy) * GEO.kmPerUnit;
+  let m = 12 + 2.8 * Math.min(km, 10) + 1.8 * Math.max(0, Math.min(km, 20) - 10) + 1.0 * Math.max(0, km - 20);
+  if ((DATA.remoteDistricts || []).includes(home) || (DATA.remoteDistricts || []).includes(work)) m += 15;
+  return (_c[key] = Math.round(m / 5) * 5);
+}
 
 export function defaultProfile(over = {}) {
   return Object.assign({
@@ -80,7 +99,7 @@ export function youthSchedule(loan, years, youthRate, youthYears) {
 }
 
 // ---------- 政策資格 ----------
-export function rentSubsidy(p, city, rent = null, legal = null) {
+export function rentSubsidy(p, city, rent = null, legal = null, district = null) {
   const R = DATA.rent.rules, res = { program: "300億租金補貼", status: OK, reasons: [], missing: [], figures: {}, demo: [] };
   let fail = false;
   if (p.age < R.min_age) { fail = true; res.reasons.push(`未滿${R.min_age}歲`); }
@@ -96,7 +115,8 @@ export function rentSubsidy(p, city, rent = null, legal = null) {
   }
   if (legal === false) { fail = true; res.reasons.push("承租的不是合法住宅（頂樓加蓋、違建不能補貼）"); }
   else if (legal === null) res.missing.push("承租的房子是否為合法住宅（頂樓加蓋不行）");
-  const T = city ? DATA.rent.base_amount_monthly.tiers?.[city] : null, M = DATA.rent.multipliers;
+  const BA = DATA.rent.base_amount_monthly, remote = district && BA.remote?.districts.includes(district);
+  const T = remote ? BA.remote.tiers : city ? BA.tiers?.[city] : null, M = DATA.rent.multipliers;
   if (T) {
     // 第三級：單身、未滿40歲、無弱勢身分；第一級需低收／中低收身分（本工具不判斷），其餘第二級
     const single = p.householdSize <= 1 && p.age < 40, tier = single ? 2 : 1, base = T[tier];
@@ -105,7 +125,7 @@ export function rentSubsidy(p, city, rent = null, legal = null) {
       k > 0 ? (M.child[Math.min(k, 3) - 1] + Math.max(0, k - 3) * M.child_extra_each) : 1);
     let amt = base * mult; if (rent) amt = Math.min(amt, rent);
     res.figures.amount = Math.trunc(amt); res.figures.base = base; res.figures.mult = mult; res.figures.tier = ["第一級", "第二級", "第三級"][tier];
-    res.reasons.push(`${city}${res.figures.tier}每月${fmt(base)}元${mult > 1 ? `，加碼${mult}倍` : ""}`);
+    res.reasons.push(`${city}${remote ? `（${district}屬非都市地區）` : ""}${res.figures.tier}每月${fmt(base)}元${mult > 1 ? `，加碼${mult}倍` : ""}`);
     if (p.marital === "newlywed") res.demo.push("115年起登記結婚的新婚家庭加碼為1.5倍；新生兒家庭另有加碼100%，以實際租金為上限");
   }
   res.status = fail ? NO : res.missing.length ? MAYBE : OK;
@@ -182,7 +202,7 @@ export function checkListing(L, p, a = assess(p)) {
   const rooftop = !!+L.rooftop_addition;
   if (L.kind === "rent") {
     c.cost = +L.rent;
-    c.subsidy = rentSubsidy(p, city, c.cost, !rooftop);
+    c.subsidy = rentSubsidy(p, city, c.cost, !rooftop, L.district);
     const amt = c.subsidy.status !== NO ? c.subsidy.figures.amount : null;
     c.afterSubsidy = amt ? c.cost - amt : c.cost;
     if (rooftop) c.flags.push("頂樓加蓋：不能申請租補，也要留意安全與漏水");
@@ -256,7 +276,7 @@ export function districtsInRange(p, a) {
 export function pathCard(p) {
   let a = assess(p);
   const city = ctx.cityOf(p.workDistrict), area = districtsInRange(p, a);
-  const rent = rentSubsidy(p, city);
+  const rent = rentSubsidy(p, city, null, null, p.workDistrict);
   let years = a.loanYears;
   const youth = youthLoan(p, years, null, city);
   if (youth.figures.maxYears) { years = youth.figures.maxYears; a = assess(p, years); }
@@ -280,16 +300,16 @@ export function explain(card) {
 }
 
 // ---------- 安心養成 ----------
-export const LEVELS = [[0, 1, "新手租客", "先把每月居住支出控制在安心線內"], [40, 2, "穩定租客", "存滿6個月生活費的緊急預備金"],
-  [60, 3, "儲蓄達人", "每月固定存下收入的兩成"], [75, 4, "安心生活家", "頭期款進度過半，開始用物件健檢看房"],
-  [90, 5, "安心成家候選人", "在安心額度內評估購屋或長期租屋"]];
+export const LEVELS = [[0, 1, "租得穩星・見習隊員", "先把每月居住支出控制在安心線內"], [40, 2, "存得下星・領航員", "存滿6個月生活費的緊急預備金"],
+  [60, 3, "燃料星・儲能官", "每月固定存下收入的兩成"], [75, 4, "頭期款星・探勘隊長", "頭期款進度過半，開始用物件健檢看房"],
+  [90, 5, "買得起星・登陸候選人", "在安心額度內評估購屋或長期租屋，下一站成家星"]];
 const clip = (x) => Math.max(0, Math.min(1, x));
 
 export function game(p) {
   const a = assess(p), income = Math.max(1, a.income), safe = P.safe_housing_cost_ratio;
   const rent = p.currentRent ?? a.affordableRent, rr = (rent + p.monthlyDebt) / income;
   const saving = income - a.livingCost - p.monthlyDebt - rent, sr = saving / income, cover = p.savings / Math.max(1, a.emergencyFund);
-  const sub = rentSubsidy(p, ctx.cityOf(p.workDistrict), rent, true), subAmt = sub.status !== NO ? sub.figures.amount || 0 : 0;
+  const sub = rentSubsidy(p, ctx.cityOf(p.workDistrict), rent, true, p.workDistrict), subAmt = sub.status !== NO ? sub.figures.amount || 0 : 0;
   const area = districtsInRange(p, a), target = area.length ? Math.min(...area.map((x) => x.price2)) : a.safePrice;
   const need = target * P.down_payment_ratio + a.emergencyFund, dp = p.savings / Math.max(1, need);
   const parts = [

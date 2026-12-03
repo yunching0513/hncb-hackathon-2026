@@ -8,6 +8,9 @@ const { fmt, wan, OK, MAYBE, NO } = E;
 const STD = {
   "臺北市": { famYear: 1780000, perMonth: 72604, minLiving: 20744 },
   "新北市": { famYear: 1450000, perMonth: 62125, minLiving: 17750 },
+  "桃園市": { famYear: 1350000, perMonth: 56270, minLiving: 17186 },
+  // 基隆市：住宅補貼年所得門檻未查到，社宅每人每月以臺灣省最低生活費15,515元的3.5倍粗估
+  "基隆市": { famYear: null, perMonth: 54303, minLiving: 15515, unverified: true },
 };
 
 export const POLICIES = [
@@ -22,10 +25,10 @@ export const POLICIES = [
     ],
   },
   {
-    id: "social", name: "社會住宅（臺北市／新北市）", short: "社會住宅", agency: "臺北市都發局、新北市城鄉局、國家住都中心", level: "地方", stage: "租屋",
+    id: "social", name: "社會住宅（北北基桃）", short: "社會住宅", agency: "臺北市都發局、新北市城鄉局、桃園市住宅發展處、國家住都中心", level: "地方", stage: "租屋",
     period: "各案分別公告招租，抽籤決定序位；公辦社宅租期3年，合計最長6年（弱勢可延至12年）",
     summary: "只租不售、租金低於市價。須在該市設籍、就學或就業，家庭成員在北北基桃都沒有房子，並符合所得與財產標準。",
-    how: "臺北市看都發局與安心樂租網公告，新北市與中央社宅看「安居好室」入口網。",
+    how: "臺北市看安心樂租網，新北市與中央社宅（含基隆光明安居）看「安居好室」，桃園市看市府住宅發展處公告。找房地圖上的社宅圖層列出各市的社宅位置。",
     sources: [
       { title: "遠見：115年度各縣市社會住宅申請資格", url: "https://www.gvm.com.tw/article/132246" },
       { title: "內政部：中央社宅2026年第3季招租（申請條件表）", url: "https://www.moi.gov.tw/News_Content.aspx?n=2&s=340279" },
@@ -115,6 +118,27 @@ function marginalRate(p) {
 }
 
 // 依個人條件評估每一項政策
+export const SOCIAL_STD = STD;
+
+// 社宅資格（以社宅所在縣市的標準判斷；需在該市設籍或就學就業，財產另審）
+export function socialCheck(p, city) {
+  const S = STD[city], rs = []; let st = MAYBE;
+  if (!S) return { status: MAYBE, reasons: ["此縣市標準未收錄，請看招租公告"] };
+  if (p.ownsHouse) { st = NO; rs.push("家庭成員有自有住宅"); }
+  if (S.famYear) {
+    if (famYear(p) >= S.famYear) { st = NO; rs.push(`家庭年所得約${wan(famYear(p))}，超過${wan(S.famYear)}`); }
+    else rs.push(`家庭年所得約${wan(famYear(p))}，低於${wan(S.famYear)}`);
+  }
+  if (perMonth(p) > S.perMonth) { st = NO; rs.push(`每人每月所得${fmt(perMonth(p))}元，超過${fmt(S.perMonth)}元${S.unverified ? "（粗估門檻）" : ""}`); }
+  else rs.push(`每人每月所得${fmt(perMonth(p))}元，在${fmt(S.perMonth)}元以內${S.unverified ? "（粗估門檻）" : ""}`);
+  const wc = cityOf(p);
+  rs.push(wc === city ? `你在${p.workDistrict}工作，符合在${city}就業` : `你在${wc}工作，需在${city}設籍或就學、就業`);
+  if (wc !== city && st !== NO) st = MAYBE;
+  if (st !== NO) rs.push("財產（不動產、動產）也要在標準內，符合後抽籤");
+  return { status: st, reasons: rs };
+}
+
+
 export function evaluate(p, card) {
   const city = cityOf(p), S = STD[city], out = [];
   const add = (id, status, headline, reasons = [], value = 0) => out.push({ ...POLICIES.find((x) => x.id === id), status, headline, reasons, value });
@@ -127,9 +151,10 @@ export function evaluate(p, card) {
   {
     const rs = []; let st = OK;
     if (p.ownsHouse) { st = NO; rs.push("家庭成員有自有住宅"); }
-    if (famYear(p) >= S.famYear) { st = NO; rs.push(`家庭年所得約${wan(famYear(p))}，超過${city}門檻${wan(S.famYear)}`); }
+    if (!S.famYear) rs.push(`${city}家庭年所得門檻以招租公告為準`);
+    else if (famYear(p) >= S.famYear) { st = NO; rs.push(`家庭年所得約${wan(famYear(p))}，超過${city}門檻${wan(S.famYear)}`); }
     else rs.push(`家庭年所得約${wan(famYear(p))}，低於${city}門檻${wan(S.famYear)}`);
-    if (perMonth(p) > S.perMonth) { st = NO; rs.push(`每人每月所得${fmt(perMonth(p))}元，超過${fmt(S.perMonth)}元`); }
+    if (perMonth(p) > S.perMonth) { st = NO; rs.push(`每人每月所得${fmt(perMonth(p))}元，超過${fmt(S.perMonth)}元${S.unverified ? "（粗估門檻）" : ""}`); }
     rs.push(`在${p.workDistrict}工作，符合在${city}就業的條件`);
     if (st === OK) st = MAYBE, rs.push("還要看財產（不動產、動產）是否在標準內，且需抽籤");
     add("social", st, st === NO ? "目前不符合" : "可以登記抽籤，租金通常低於市價", rs);
@@ -157,9 +182,9 @@ export function evaluate(p, card) {
 
   // 自購住宅貸款利息補貼
   {
-    const st = p.ownsHouse ? NO : famYear(p) >= S.famYear ? NO : MAYBE;
+    const st = p.ownsHouse ? NO : S.famYear && famYear(p) >= S.famYear ? NO : MAYBE;
     add("buyInterest", st, st === NO ? "所得或住宅條件不符" : "買房後可申請，每年約8至9月受理",
-      [`${city}家庭年所得門檻${wan(S.famYear)}，你約${wan(famYear(p))}`, "與青安等其他政府住宅補貼原則上不得同時享有，需擇一比較"]);
+      [S.famYear ? `${city}家庭年所得門檻${wan(S.famYear)}，你約${wan(famYear(p))}` : `${city}門檻以當年度公告為準，你家庭年所得約${wan(famYear(p))}`, "與青安等其他政府住宅補貼原則上不得同時享有，需擇一比較"]);
   }
 
   // 修繕利息補貼、電梯補助：有房才適用

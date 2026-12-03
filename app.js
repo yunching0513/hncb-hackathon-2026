@@ -87,8 +87,9 @@ function renderRoute(p, card, g) {
       <div class="split-bar">${parts.map(([k, v, c]) => `<span style="width:${(v / tot) * 100}%;background:${c}" title="${k}${fmt(v)}元"></span>`).join("")}</div>
       <div class="split-legend">${parts.map(([k, v, c, i]) => `<div><i style="background:${c}"></i><span>${k}</span><b>${fmt(v)}元</b></div>`).join("")}</div>
       ${over ? flag(`你現在月租${fmt(p.currentRent)}元，比安心上限多${fmt(p.currentRent - a.affordableRent)}元。`) : ""}</div>`;
-  $("#route").innerHTML = `${head("你的居住路線", "route", ["id"])}
+  $("#route").innerHTML = `${head("你的居住航線", "route", ["id"])}
     <div class="muted">${p.name}的建議</div><div class="verdict">${card.verdict}</div>
+    <div class="planet-k">你在航線上的位置：<b>${PLANETS[g.level - 1][0]}</b>，下一站<b>${PLANETS[g.level][0]}</b></div>${planetStrip(g.level - 1)}
     ${split}
     <div class="route">${routeSVG(p, g, card)}</div>
     <div class="metrics">
@@ -102,8 +103,8 @@ function renderRoute(p, card, g) {
     <details class="more"><summary>${ic("info")}給你的完整說明</summary>${explain}${note("部分金額為示意值；說明文字由規則引擎產生，正式版由Amazon Bedrock改寫成白話。")}</details>
     <details class="more"><summary>${ic("train")}通勤${p.maxCommute}分鐘內各區行情</summary>
     <div class="scroll"><table><thead><tr><th>行政區</th><th class="n">到${p.workDistrict}</th><th class="n">套房月租（10坪）</th><th class="n">2房月租（25坪）</th><th class="n">2房總價（25坪）</th><th>套房在預算內</th></tr></thead>
-    <tbody>${card.area.map((r) => `<tr><td>${r.district}</td><td class="n">${r.commute}分鐘</td><td class="n">${fmt(r.rentSuite)}元</td><td class="n">${fmt(r.rent2)}元</td><td class="n">${wan(r.price2)}</td><td>${r.rentOk ? `<span class="status s-ok" style="margin:0">是</span>` : "否"}</td></tr>`).join("")}</tbody></table></div>
-    ${note(`行情：內政部實價登錄，${DATA.marketMeta.period}，買賣${DATA.market.reduce((t, m) => t + (m.sale_n || 0), 0).toLocaleString()}筆、租賃${DATA.market.reduce((t, m) => t + (m.rent_n || 0), 0).toLocaleString()}筆。每坪以登記面積（含公設）計算，排除極端值。`)}</details>`;
+    <tbody>${card.area.map((r) => { const M = E.ctx.district(r.district) || {}; return `<tr><td>${r.district}${M.estimated ? `<span class="muted">（推估）</span>` : M.lowN ? `<span class="muted">（樣本少）</span>` : ""}</td><td class="n">${r.commute}分鐘${E.ctx.commuteEstimated(r.district, p.workDistrict) ? "＊" : ""}</td><td class="n">${fmt(r.rentSuite)}元</td><td class="n">${fmt(r.rent2)}元</td><td class="n">${wan(r.price2)}</td><td>${r.rentOk ? `<span class="status s-ok" style="margin:0">是</span>` : "否"}</td></tr>`; }).join("")}</tbody></table></div>
+    ${note(`涵蓋${DATA.marketMeta.coverage}。＊為依行政區中心距離粗估的通勤時間。行情：內政部實價登錄，${DATA.marketMeta.period}，買賣${DATA.market.reduce((t, m) => t + (m.sale_n || 0), 0).toLocaleString()}筆、租賃${DATA.market.reduce((t, m) => t + (m.rent_n || 0), 0).toLocaleString()}筆。每坪以登記面積（含公設）計算，排除極端值。`)}</details>`;
 }
 
 // ---------- 2. 安心煞車 ----------
@@ -113,7 +114,7 @@ function renderBrake(p, card) {
   const ps = E.monthlyPayment(a.safeLoan, a.rate, a.loanYears), ps2 = E.monthlyPayment(a.safeLoan, a.stress, a.loanYears);
   const rows = [["一般試算・現行利率", (pb + d) / inc, false], ["一般試算・利率+1%", (pb2 + d) / inc, false], ["安心導航・現行利率", (ps + d) / inc, true], ["安心導航・利率+1%", (ps2 + d) / inc, true]];
   const max = 0.7, safe = DATA.params.safe_housing_cost_ratio;
-  $("#brake").innerHTML = `${head("安心煞車", "brake", ["event"])}
+  $("#brake").innerHTML = `${head("減速推進器（安心煞車）", "brake", ["event"])}
     <p class="lede" style="font-size:18px">同一個人，兩種建議。一般試算告訴你最多能借多少，我們告訴你借多少才住得穩。</p>
     <div class="grid2" style="margin-top:24px">
       <div class="card"><div class="muted">一般房貸試算・最高可借</div><div class="price">${wan(a.bankMaxLoan)}</div>
@@ -139,11 +140,11 @@ function renderGame(p, g) {
   if (state.event) {
     const ev = E.EVENTS.find((e) => e.key === state.event);
     const [q, msg] = E.applyEvent(p, state.event), after = E.game(q), diff = after.score - g.score;
-    event = `<div class="event fade ${ev.kind === "逆風" ? "" : "good"}"><span class="cat ${ev.kind === "逆風" ? "c-event" : "c-move"}">${ev.kind}</span><h3 style="margin-top:8px">${ic("ticket")} ${ev.name}</h3><p>${msg}</p>
+    event = `<div class="event fade ${ev.kind === "逆風" ? "" : "good"}"><span class="cat ${ev.kind === "逆風" ? "c-event" : "c-move"}">太空天氣・${ev.kind === "逆風" ? "亂流" : ev.kind === "順風" ? "順風" : "人生大事"}</span><h3 style="margin-top:8px">${ic("ticket")} ${ev.name}</h3><p>${msg}</p>
       <div class="delta">${g.score} → ${after.score}（${diff >= 0 ? "+" : ""}${diff}分）</div>
-      <div>Lv.${after.level} ${after.title}　<b>${after.score >= 60 || diff >= 0 ? "撐住了" : "有點吃緊，看看上方任務"}</b></div></div>`;
+      <div>Lv.${after.level} ${after.title}　<b>${after.score >= 60 || diff >= 0 ? "穩住航線了" : "燃料吃緊，看看上方任務"}</b></div></div>`;
   }
-  $("#game").innerHTML = `${head("安心養成", "score", ["id", "event"])}
+  $("#game").innerHTML = `${head("探險等級", "score", ["id", "event"])}
     <div class="grid2">
       <div class="scorebox"><div class="score">${g.score}</div><div><div class="muted">居住安心分數（滿分100）</div>
         <div class="verdict" style="font-size:24px">Lv.${g.level} ${g.title}</div>
@@ -179,7 +180,7 @@ function renderListings(p, a) {
     <div class="seg"><button data-kind="rent" aria-pressed="${state.kind === "rent"}">租屋</button><button data-kind="sale" aria-pressed="${state.kind === "sale"}">購屋</button></div>
     ${note("先篩掉超過安心線與通勤上限的物件，再依補貼後實付、價格合理度、通勤時間排序。物件皆為模擬資料。")}<div style="height:16px"></div>
     ${recs.length ? `<div class="grid3">${recs.map((c, i) => listingCard(c, state.kind, i)).join("")}</div>`
-      : `<div class="card" style="text-align:center">沒有符合條件的${state.kind === "sale" ? "購屋" : "租屋"}物件。購屋物件常因壓力情境月付超過安心線被篩掉，這正是煞車在作用。</div>`}`;
+      : `<div class="card" style="text-align:center">沒有符合條件的${state.kind === "sale" ? "購屋" : "租屋"}物件。購屋物件常因壓力情境月付超過安心線被篩掉，這正是減速推進器在作用。</div>`}`;
 }
 
 
@@ -198,7 +199,7 @@ function mapFallback() {
   const y = window.scrollY; render(); window.scrollTo(0, y);
 }
 
-function leafletMap(p, kind, recs, rank, all, near) {
+function ensureLM() {
   const box = $("#mapCanvas");
   if (!LM) {
     box.innerHTML = ""; box.classList.add("leaf");
@@ -217,6 +218,9 @@ function leafletMap(p, kind, recs, rank, all, near) {
     LM.on("zoomend", () => placePins());
   }
   LG.dist.clearLayers(); LG.pins.clearLayers();
+}
+
+function leafletDistricts(p, near) {
   for (const D of GEO.districts.filter((x) => x.used)) {
     const w = D.name === p.workDistrict, n = near(D.name);
     L.polygon(ringsLL(D.d), {
@@ -225,6 +229,10 @@ function leafletMap(p, kind, recs, rank, all, near) {
     }).addTo(LG.dist);
     if (w) L.marker(toLL([D.cx, D.cy]), { interactive: false, keyboard: false, icon: L.divIcon({ className: "lf-work", html: `<span>工作地・${D.name}</span>`, iconSize: null }) }).addTo(LG.dist);
   }
+}
+
+function leafletMap(p, kind, recs, rank, all, near) {
+  ensureLM(); leafletDistricts(p, near);
   for (const Lx of all) if (!rank[Lx.id]) L.marker(toLL(GEO.pos[Lx.id]), { keyboard: false, title: `${Lx.title}：不符合安心線或通勤條件`, icon: L.divIcon({ className: "lf-miss", iconSize: [12, 12] }) }).addTo(LG.pins);
   placePins = () => {
     LG.pins.eachLayer((m) => m.options.rec && LG.pins.removeLayer(m));
@@ -300,8 +308,93 @@ function svgMap(p, kind, recs, rank, all, near) {
   return svg;
 }
 
+// ---------- 社會住宅圖層 ----------
+const SH_ON = (s) => s.status === "營運中" || s.status === "招租中";
+function socialItems(p) {
+  return DATA.socialHousing.map((s) => ({ s, commute: E.ctx.commute(s.district, p.workDistrict), elig: P.socialCheck(p, s.city) }))
+    .sort((a, b) => (a.commute ?? 999) - (b.commute ?? 999) || SH_ON(b.s) - SH_ON(a.s) || (b.s.units || 0) - (a.s.units || 0));
+}
+function leafletSocial(p, items, near) {
+  ensureLM(); leafletDistricts(p, near);
+  placePins = () => {};
+  for (const { s, commute } of items) {
+    const on = s.id === state.sel, inR = commute !== null && commute <= p.maxCommute, sz = on ? 30 : inR ? 22 : 14;
+    L.marker(toLL(GEO.pos[s.id]), {
+      title: `${s.name}（${s.city}${s.district}，${s.status}${s.units ? `，${s.units}戶` : ""}）`, alt: s.name, zIndexOffset: on ? 1000 : inR ? 100 : 0,
+      icon: L.divIcon({ className: `lf-sh${SH_ON(s) ? "" : " plan"}${on ? " on" : ""}${inR ? "" : " far"}`, html: inR || on ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9H4z" fill="currentColor"/></svg>` : "", iconSize: [sz, sz] }),
+    }).on("click", () => selectPin(s.id)).addTo(LG.pins);
+  }
+  const key = "social|" + p.workDistrict + "|" + p.maxCommute;
+  if (key !== fitKey) {
+    fitKey = key;
+    const pts = items.filter((x) => x.commute !== null && x.commute <= p.maxCommute).map((x) => toLL(GEO.pos[x.s.id]));
+    const work = GEO.districts.find((D) => D.name === p.workDistrict); if (work) pts.push(toLL([work.cx, work.cy]));
+    const B = pts.length > 1 ? pts : GEO.districts.map((D) => toLL([D.cx, D.cy]));
+    LM.fitBounds(B, { padding: [36, 36], maxZoom: 13, animate: false });
+    setTimeout(() => { if (LM) { LM.invalidateSize(); LM.fitBounds(B, { padding: [36, 36], maxZoom: 13, animate: false }); } }, 120);
+  } else setTimeout(() => LM && LM.invalidateSize(), 0);
+}
+function svgSocial(p, items, near) {
+  const work = GEO.districts.find((D) => D.name === p.workDistrict);
+  const pts = items.filter((x) => x.commute !== null && x.commute <= p.maxCommute).map((x) => GEO.pos[x.s.id]).concat(work ? [[work.cx, work.cy]] : []);
+  const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]), ratio = GEO.W / GEO.H, pad = 60;
+  let vx = Math.min(...xs) - pad, vy = Math.min(...ys) - pad, vw = Math.max(...xs) - vx + pad, vh = Math.max(...ys) - vy + pad;
+  vw = Math.max(vw, 300); vh = Math.max(vh, 300 / ratio);
+  if (vw / vh > ratio) { const nh = vw / ratio; vy -= (nh - vh) / 2; vh = nh; } else { const nw = vh * ratio; vx -= (nw - vw) / 2; vw = nw; }
+  if (vw > GEO.W) { vx = 0; vy = 0; vw = GEO.W; vh = GEO.H; }
+  vx = Math.max(0, Math.min(vx, GEO.W - vw)); vy = Math.max(0, Math.min(vy, GEO.H - vh));
+  const k = vw / GEO.W * 1.35;
+  let svg = `<svg viewBox="${vx.toFixed(1)} ${vy.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}" role="img" aria-label="社會住宅地圖" font-family="Inter, Noto Sans TC, sans-serif">`;
+  for (const D of GEO.districts) svg += `<path class="dist ${D.name === p.workDistrict ? "work" : near(D.name) ? "near" : "data"}" d="${D.d}" vector-effect="non-scaling-stroke"><title>${D.county}${D.label || D.name}</title></path>`;
+  for (const D of GEO.districts) if (D.cx > vx && D.cx < vx + vw && D.cy > vy && D.cy < vy + vh) svg += `<text x="${D.cx}" y="${D.cy}" text-anchor="middle" font-size="${12 * k}" fill="#55606b" paint-order="stroke" stroke="#fff" stroke-width="${3 * k}">${(D.label || D.name).replace("區", "")}</text>`;
+  for (const { s, commute } of [...items].reverse()) {
+    const [x, y] = GEO.pos[s.id], on = s.id === state.sel, inR = commute !== null && commute <= p.maxCommute, r = (on ? 12 : inR ? 8 : 4) * k;
+    svg += `<g class="pin" data-pin="${s.id}" tabindex="${inR ? 0 : -1}" role="button" aria-label="${esc(s.name)}"><rect x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" rx="${r * 0.35}" fill="${on ? "#5fb4e5" : SH_ON(s) ? "#1f6f78" : "#ffffff"}" stroke="#1f6f78" stroke-width="${2 * k}"><title>${esc(s.name)}</title></rect></g>`;
+  }
+  return svg + "</svg>";
+}
+function socialDetail(p, it) {
+  const { s, commute, elig } = it, R = DATA.socialRules[s.city], C = DATA.socialRules.common;
+  return `<div class="card sh-card" style="margin:0 0 16px"><div class="card-top"><span class="status ${SH_ON(s) ? "s-ok" : "s-maybe"}" style="margin:0">${s.status}</span><span class="muted">${s.city}${s.district.replace(/^基隆/, "")}${s.units ? `・${fmt(s.units)}戶` : ""}・${s.operator}</span></div>
+    <h3>${esc(s.name)}</h3>${s.address ? `<p class="muted" style="margin:4px 0 0">${esc(s.address)}</p>` : ""}
+    <div class="price" style="font-size:20px">到${p.workDistrict}約${commute ?? "-"}分鐘${E.ctx.commuteEstimated(s.district, p.workDistrict) ? `<span class="muted" style="font-size:13px;font-weight:400">（距離粗估）</span>` : ""}</div>
+    <p style="margin:10px 0 4px"><b>你的資格：</b><span class="status ${elig.status === E.NO ? "s-no" : "s-maybe"}" style="margin:0 0 0 4px">${elig.status === E.NO ? "目前不符合" : "可登記抽籤"}</span></p>
+    <ul>${elig.reasons.map((r) => `<li>${r}</li>`).join("")}</ul>
+    <details class="sh-rules"><summary>${s.city}社宅申請條件</summary><ul>
+      <li>${C.age}；${R.residency}</li><li>${C.noHouse}</li>
+      <li>家庭年所得${R.famYear ? `低於${wan(R.famYear)}` : "門檻以公告為準"}、每人每月所得${fmt(R.perMonth)}元以下${R.verified ? "" : "（粗估，未查證）"}</li>
+      <li>${C.tenure}；${C.lottery}</li><li>${R.note}</li></ul>
+      <p class="muted" style="margin:6px 0 0">申請：<a href="${R.url}" target="_blank" rel="noopener">${R.where}</a></p></details></div>`;
+}
+function renderSocial(p) {
+  const items = socialItems(p), byId = Object.fromEntries(items.map((x) => [x.s.id, x]));
+  const inR = items.filter((x) => x.commute !== null && x.commute <= p.maxCommute);
+  if (!byId[state.sel]) state.sel = (inR.find((x) => SH_ON(x.s)) || inR[0] || items[0]).s.id;
+  const near = (d) => { const m = E.ctx.commute(d, p.workDistrict); return m !== null && m <= p.maxCommute; };
+  const live = tileState !== "fail";
+  $("#mapLede").textContent = `通勤${p.maxCommute}分鐘內的社會住宅有${inR.length}處（營運中${inR.filter((x) => SH_ON(x.s)).length}處）。點房子圖示看你的申請資格。`;
+  if (live) leafletSocial(p, items, near);
+  else { $("#mapCanvas").classList.remove("leaf"); $("#mapCanvas").innerHTML = svgSocial(p, items, near); }
+  const st = { 臺北市: 0, 新北市: 0, 桃園市: 0, 基隆市: 0 }; for (const x of items) st[x.s.city] += 1;
+  $("#mapPanel").innerHTML = `${socialDetail(p, byId[state.sel])}<div class="legend">
+      <span><i style="background:#1f6f78"></i>營運中／招租中</span><span><i style="background:#fff;border-color:#1f6f78"></i>興建中或規劃中</span>
+      <span><i style="background:${live ? "rgba(76,182,72,.15)" : "#e3f3e2"}"></i>通勤${p.maxCommute}分鐘內</span></div>
+    ${inR.length ? `<ol class="reclist">${inR.slice(0, 12).map((x) => `<li><button data-sel="${x.s.id}" aria-pressed="${x.s.id === state.sel}"><span class="rank sh">社</span><span>${esc(x.s.name)}<br><span class="muted">${x.s.district.replace(/^基隆/, "基隆")}・${x.commute}分鐘・${x.s.status}</span></span><span class="p">${x.s.units ? `${fmt(x.s.units)}戶` : "—"}</span></button></li>`).join("")}</ol>${inR.length > 12 ? `<p class="muted">另有${inR.length - 12}處，在地圖上可以看到。</p>` : ""}`
+      : `<div class="card">通勤${p.maxCommute}分鐘內沒有社宅，可以放寬通勤時間看看。</div>`}`;
+  $("#mapNote").innerHTML = note(`社宅清單：臺北市${st.臺北市}處、新北市${st.新北市}處、桃園市${st.桃園市}處、基隆市${st.基隆市}處，共${fmt(DATA.socialHousing.reduce((a, x) => a + (x.units || 0), 0))}戶（含興建、規劃中）。${DATA.socialMeta.note} 來源：${DATA.socialMeta.sources.map((x) => `<a href="${x.url}" target="_blank" rel="noopener">${x.title}</a>`).join("、")}。`);
+}
+
 function renderMap(p, a) {
   const kind = state.mapKind;
+  if (!$("#mapCanvas")) {
+    $("#map").innerHTML = `${head("找房星圖", "map", ["move", "id"])}
+      <p class="lede" style="font-size:18px" id="mapLede"></p><div id="mapSeg"></div>
+      <div class="mapwrap"><div class="mapfig" id="mapCanvas"></div><div id="mapPanel"></div></div><div id="mapNote"></div>`;
+  }
+  if (kind === "social") {
+    $("#mapSeg").innerHTML = `<div class="seg" style="margin-top:16px"><button data-mapkind="rent" aria-pressed="false">租屋</button><button data-mapkind="sale" aria-pressed="false">購屋</button><button data-mapkind="social" aria-pressed="true">社宅</button></div>`;
+    return renderSocial(p);
+  }
   const recs = E.recommend(p, kind, 10, a);
   const rank = Object.fromEntries(recs.map((c, i) => [c.listing.id, i + 1]));
   if (!recs.some((c) => c.listing.id === state.sel)) state.sel = recs[0]?.listing.id ?? null;
@@ -309,12 +402,13 @@ function renderMap(p, a) {
   const near = (d) => { const m = E.ctx.commute(d, p.workDistrict); return m !== null && m <= p.maxCommute; };
   const live = tileState !== "fail";
   if (!$("#mapCanvas")) {
-    $("#map").innerHTML = `${head("物件地圖", "map", ["move", "id"])}
+    $("#map").innerHTML = `${head("找房星圖", "map", ["move", "id"])}
       <p class="lede" style="font-size:18px" id="mapLede"></p><div id="mapSeg"></div>
       <div class="mapwrap"><div class="mapfig" id="mapCanvas"></div><div id="mapPanel"></div></div><div id="mapNote"></div>`;
   }
+  $("#mapSeg").innerHTML = `<div class="seg" style="margin-top:16px"><button data-mapkind="rent" aria-pressed="${kind === "rent"}">租屋</button><button data-mapkind="sale" aria-pressed="${kind === "sale"}">購屋</button><button data-mapkind="social" aria-pressed="${kind === "social"}">社宅</button></div>`;
+  if (kind === "social") return renderSocial(p);
   $("#mapLede").textContent = `通勤${p.maxCommute}分鐘內、付得起的${kind === "rent" ? "租屋" : "購屋"}物件。點方塊看推薦理由。`;
-  $("#mapSeg").innerHTML = `<div class="seg" style="margin-top:16px"><button data-mapkind="rent" aria-pressed="${kind === "rent"}">租屋</button><button data-mapkind="sale" aria-pressed="${kind === "sale"}">購屋</button></div>`;
   if (live) leafletMap(p, kind, recs, rank, all, near);
   else { $("#mapCanvas").classList.remove("leaf"); $("#mapCanvas").innerHTML = svgMap(p, kind, recs, rank, all, near); }
   const sel = recs.find((c) => c.listing.id === state.sel);
@@ -328,7 +422,7 @@ function renderMap(p, a) {
         <span><i style="background:var(--deep)"></i>推薦物件（數字＝名次）</span>
         <span><i style="background:#fff;border-color:var(--muted);width:12px;height:12px"></i>超過安心線或通勤上限</span></div>
       ${recs.length ? `<ol class="reclist">${recs.map((c, i) => `<li><button data-sel="${c.listing.id}" aria-pressed="${c.listing.id === state.sel}"><span class="rank">${i + 1}</span><span>${c.listing.title.replace("【模擬】", "")}<br><span class="muted">${c.listing.district}・${c.commute ?? "-"}分鐘</span></span><span class="p">${kind === "rent" ? `${fmt(c.listing.rent)}元` : wan(c.listing.price)}</span></button></li>`).join("")}</ol>`
-        : `<div class="card">沒有符合條件的${kind === "sale" ? "購屋" : "租屋"}物件。購屋物件常因壓力情境月付超過安心線被篩掉，這正是煞車在作用。</div>`}`;
+        : `<div class="card">沒有符合條件的${kind === "sale" ? "購屋" : "租屋"}物件。購屋物件常因壓力情境月付超過安心線被篩掉，這正是減速推進器在作用。</div>`}`;
   $("#mapNote").innerHTML = note(`物件皆為模擬資料，地圖上的位置是行政區內的示意位置，不是實際地址。${live ? "底圖：內政部國土測繪中心臺灣通用電子地圖。" : ""}行政區界：內政部（taiwan-atlas，MIT授權）。`);
 }
 
@@ -393,7 +487,7 @@ function renderRepair() {
 function renderPolicies(p, card) {
   const list = P.ranked(p, card);
   const total = list.filter((x) => x.status !== E.NO).reduce((t, x) => t + (x.value || 0), 0);
-  $("#policies").innerHTML = `${head("你可以用的政策", "doc", ["info"])}
+  $("#policies").innerHTML = `${head("補給站：你可以用的政策", "doc", ["info"])}
     <p class="lede" style="font-size:18px">依你的條件比對${list.length}項中央與雙北住房政策。${total ? `能直接換算成錢的部分，一年約<b>${fmt(total)}元</b>。` : ""}</p>
     <div class="pol-list">${list.map((x) => `<details class="card pol" ${x.status === E.OK ? "open" : ""}>
       <summary><span class="pol-st">${statusTag(x.status)}</span><span class="pol-name"><b>${x.short}</b><span class="muted">${x.agency}｜${x.stage}</span></span><span class="pol-head">${x.headline}</span></summary>
@@ -420,7 +514,7 @@ function wipe(swap) {
   setTimeout(() => { swap(); w.className = "out"; }, 430);
   setTimeout(() => { w.className = ""; wiping = false; }, 900);
 }
-const TABS = [["route", "路線", "route"], ["map", "找房", "map"], ["policies", "政策", "doc"], ["game", "養成", "score"], ["tools", "工具", "tools"]];
+const TABS = [["route", "航線", "route"], ["map", "星圖", "map"], ["policies", "補給站", "doc"], ["game", "等級", "score"], ["tools", "工具艙", "tools"]];
 
 function renderDash() {
   if (!state.done) return;
@@ -461,12 +555,15 @@ function showDash(tab) {
   if (state.tab === "map") { fitKey = ""; setTimeout(() => { renderDash(); LM && LM.invalidateSize(); }, 80); }
 }
 
-// ---------- 對話助手：探探 ----------
+// ---------- 對話助手：探索家（原創角色；太空探險敘事） ----------
 // 規則引擎算數字，對話層用規則與範本產生回覆（離線可跑）；設定 window.HN_LLM_ENDPOINT 可把聽不懂的問題交給LLM改寫。
 const SLOTS = ["age", "household", "income", "savings", "debt", "work", "commute", "housing", "goal"];
 const LABEL = { age: "年齡", household: "家庭", income: "收入", savings: "存款", debt: "貸款", work: "工作地點", commute: "通勤", housing: "現在住處", goal: "目標" };
 const HUBS = E.ctx.hubs;
-const ALL_D = E.ctx.districts;
+const ALL_D = [...E.ctx.districts].sort((a, b) => b.length - a.length);
+// 口語別名：只講城市時，用該市的中心區
+const D_ALIAS = [["基隆市", "仁愛區"], ["基隆", "仁愛區"], ["桃園市", "桃園區"], ["中壢", "中壢區"]];
+const findDistrict = (t) => ALL_D.find((x) => t.includes(x) || t.includes(x.replace("區", ""))) || (D_ALIAS.find(([k]) => t.includes(k)) || [])[1] || null;
 const esc2 = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
 
 function bot(html, { mood = "idle", chips = null, card = null } = {}) {
@@ -476,7 +573,7 @@ function bot(html, { mood = "idle", chips = null, card = null } = {}) {
 }
 function me(text) { state.chat.push({ who: "me", html: esc2(text), plain: text }); }
 const chip = (label, act, extra = "") => ({ label, act, extra });
-const MOOD_ZH = { idle: "陪你想", happy: "開心", worried: "有點擔心", brake: "踩煞車中" };
+const MOOD_ZH = { idle: "巡航中", happy: "訊號良好", worried: "偵測到亂流", brake: "啟動減速推進器" };
 const anim = (mood) => `assets/tantan-${mood}.${reduceMotion() ? "png" : "webp"}`;
 
 function renderChat() {
@@ -518,7 +615,7 @@ function parse(raw) {
   else if ((m = t.match(new RegExp("(車貸|學貸|信貸|貸款|負債|還款)[^\\d一二兩三四五六七八九十]{0,6}" + NUM)))) f.debt = money(m[2], m[3], m[4]);
   if ((m = t.match(new RegExp("(房租|租金|月租|租)[^\\d一二兩三四五六七八九十]{0,4}" + NUM)))) { const v = money(m[2], m[3], m[4]); if (v >= 1000) f.rent = v; }
   if ((m = t.match(/通勤[^\d]{0,6}(\d+)\s*分/)) || (m = t.match(/(\d+)\s*分鐘/))) f.commute = +m[1];
-  const d = ALL_D.find((x) => t.includes(x) || t.includes(x.replace("區", "")));
+  const d = findDistrict(t);
   if (d && /(上班|工作|公司|辦公室|通勤|在.{0,3}(上班|工作))/.test(t)) f.work = d;
   else if (d && HUBS.includes(d) && !/(住|租)/.test(t)) f.work = d;
   if (/新婚|剛結婚/.test(t)) f.household = { marital: "newlywed", householdSize: 2, minorChildren: 0 };
@@ -590,15 +687,15 @@ function finishCollect() {
       { mood: over ? "worried" : "happy", chips: nextChips() });
     if (over) bot(`不過你現在月租${fmt(p.currentRent)}元，比安心上限多${fmt(p.currentRent - s.rent)}元。要不要我幫你找通勤範圍內、比較剛好的房子？`, { mood: "worried" });
     const top = P.ranked(p, s.card).find((x) => x.status !== E.NO && x.value > 0);
-    if (top) bot(`另外，你可能可以用「${top.short}」：${top.headline}。在「政策」分頁看得到判斷依據。`, { mood: "happy" });
+    if (top) bot(`另外，你可能可以用「${top.short}」：${top.headline}。在「補給站」分頁看得到判斷依據。`, { mood: "happy" });
     state.chips = nextChips();
   };
   if (first) wipe(() => { go(); render(); showDash("route"); }); else go();
 }
 function nextChips() {
   const p = state.profile;
-  return [chip("幫我找房", "ask", "找房"), chip("我能申請哪些補助？", "ask", "補助"), chip("如果月收入多5千？", "ask", "如果月薪多5000"),
-    chip(p.goal === "rent" ? "租多久比較划算？" : "買房要存多久？", "ask", "頭期款"), chip("升息會怎樣？", "ask", "升息"), chip("抽一張人生事件卡", "ask", "事件"), chip("貼物件給我健檢", "ask", "健檢")];
+  return [chip("幫我找房", "ask", "找房"), chip("附近有社宅嗎？", "ask", "附近社宅"), chip("我能申請哪些補助？", "ask", "補助"), chip("如果月收入多5千？", "ask", "如果月薪多5000"),
+    chip(p.goal === "rent" ? "租多久比較划算？" : "買房要存多久？", "ask", "頭期款"), chip("升息會怎樣？", "ask", "升息"), chip("來一場太空天氣", "ask", "事件"), chip("貼物件給我健檢", "ask", "健檢")];
 }
 
 // --- 數字變化說明 ---
@@ -630,7 +727,7 @@ function answer(text) {
       rest = t.replace(inc[0], "");
     }
     applyFacts(q, parse(rest));
-    const mv = /搬|住到|換到|住在/.test(t) && ALL_D.find((x) => t.includes(x.replace("區", "")));
+    const mv = /搬|住到|換到|住在/.test(t) && findDistrict(t);
     if (mv) {
       const D = E.ctx.district(mv), cm = E.ctx.commute(mv, p.workDistrict), ping = Math.floor(s.rent / D.rent_per_ping);
       bot(`${mv}的實價登錄行情（近12個月）：每坪月租約${fmt(D.rent_per_ping)}元、每坪房價約${D.price_per_ping_wan}萬。<br>以你的安心上限${fmt(s.rent)}元，在那裡大約租得到<b>${ping}坪</b>${cm != null ? `，到${p.workDistrict}約<b>${cm}分鐘</b>${cm > p.maxCommute ? `，超過你設定的${p.maxCommute}分鐘` : ""}` : ""}。`, { mood: cm != null && cm > p.maxCommute ? "worried" : "happy", chips: nextChips() });
@@ -641,6 +738,8 @@ function answer(text) {
     bot(`我先幫你試算，還沒有改你的資料：${deltaText(s, s2)}`, { mood: s2.save > s.save ? "happy" : s2.save < s.save ? "worried" : "idle", chips: [chip("套用這個情境", "applyWhatIf"), chip("先不要", "ask", "不用")] });
     return;
   }
+  // 社會住宅：位置與資格（放在更新條件之前，避免「中壢有社宅嗎」被當成換工作地點）
+  if (/(社宅|社會住宅|公宅|公共住宅|安居|好室)/.test(t)) return socialInChat(t, p);
   // 直接更新條件：「我加薪了，月薪6萬」
   const f = parse(t), keys = Object.keys(f).filter((k) => k !== "rent" || !f.housing);
   if (keys.length) {
@@ -652,8 +751,8 @@ function answer(text) {
   }
   if (/不用|先不要|算了/.test(t)) { state.whatIf = null; bot("好，維持原本的資料。還想看什麼？", { chips: nextChips() }); return; }
   if (/(找房|物件|推薦|房子|租哪|住哪)/.test(t)) {
-    const recs = E.recommend(p, "rent", 3, c.a);
-    bot(recs.length ? `我在「找房」分頁幫你標出通勤${p.maxCommute}分鐘內、付得起的物件。前三名：${recs.map((r, i) => `<br>${i + 1}. ${r.listing.title.replace("【模擬】", "")}，${fmt(r.listing.rent)}元，到${p.workDistrict}約${r.commute}分鐘`).join("")}` : "通勤範圍內暫時沒有付得起的物件，可以放寬通勤時間或預算再試試。", { mood: recs.length ? "happy" : "brake", chips: nextChips() });
+    const recs = E.recommend(p, "rent", 3, c.a); state.mapKind = "rent"; state.sel = null;
+    bot(recs.length ? `我在「星圖」分頁幫你標出通勤${p.maxCommute}分鐘內、付得起的物件。前三名：${recs.map((r, i) => `<br>${i + 1}. ${r.listing.title.replace("【模擬】", "")}，${fmt(r.listing.rent)}元，到${p.workDistrict}約${r.commute}分鐘`).join("")}` : "通勤範圍內暫時沒有付得起的物件，可以放寬通勤時間或預算再試試。", { mood: recs.length ? "happy" : "brake", chips: nextChips() });
     showDash("map"); return;
   }
   if (/(補助|補貼|社宅|社會住宅|青安|政策|抵稅|扣除額|包租|代管|利息)/.test(t)) {
@@ -668,20 +767,39 @@ function answer(text) {
     showDash("route"); return;
   }
   if (/(升息|利率|煞車|最多能借|借多少)/.test(t)) {
-    bot(`銀行最多可能借你${wan(c.a.bankMaxLoan)}，但我建議${wan(c.a.safeLoan)}就好。差額看起來像機會，其實是升息時的風險：利率加1%，最高額度的月付會吃掉收入的更大比例。在「路線」分頁下面的「安心煞車」看得到比較。`, { mood: "brake", chips: nextChips() });
+    bot(`銀行最多可能借你${wan(c.a.bankMaxLoan)}，但我建議${wan(c.a.safeLoan)}就好。差額看起來像機會，其實是升息時的風險：利率加1%，最高額度的月付會吃掉收入的更大比例。在「航線」分頁下面的「減速推進器」看得到比較。`, { mood: "brake", chips: nextChips() });
     showDash("route"); return;
   }
-  if (/(事件|抽卡|人生)/.test(t)) {
+  if (/(事件|抽卡|人生|太空天氣|天氣)/.test(t)) {
     const pool = E.EVENTS.filter((x) => x.key !== state.event), ev = pool[Math.floor(Math.random() * pool.length)];
     state.event = ev.key;
     const [, msg] = E.applyEvent(p, ev.key), good = ev.kind !== "逆風";
-    bot(`抽到「${ev.name}」！${msg}<br>在「養成」分頁看它怎麼影響你的安心分數。`, { mood: good ? "happy" : "worried", chips: nextChips() });
+    bot(`太空天氣快報：「${ev.name}」！${msg}<br>這是一次太空天氣，在「等級」分頁看它怎麼影響你的安心分數。`, { mood: good ? "happy" : "worried", chips: nextChips() });
     showDash("game"); return;
   }
   if (/(健檢|這間|這個物件)/.test(t) && !/坪|月租|總價/.test(t)) { bot("把物件資訊直接貼給我，例如「板橋區 2房 22坪 屋齡28年 有電梯 月租19500元」，我幫你看價格合不合理、是不是頂加、會不會超過安心線。"); return; }
   if (/(重新|重來|清除)/.test(t)) { reset(); return; }
   if (window.HN_LLM_ENDPOINT) { llm(t); return; }
   bot("這個我還在學。你可以問我：能租多少、怎麼找房、能申請哪些補助、買房要存多久，或用「如果…」試算不同情境。", { chips: nextChips() });
+}
+function socialInChat(t, p) {
+  const all = DATA.socialHousing.map((s) => ({ s, commute: E.ctx.commute(s.district, p.workDistrict) }));
+  const t2 = t.replace(/(社宅|社會住宅|公宅|公共住宅)/g, "");
+  let d = ALL_D.find((x) => t2.includes(x) || t2.includes(x.replace("區", "")));
+  if (d === "桃園區" && !t.includes("桃園區")) d = null; // 只說「桃園」時當成桃園市
+  const city = ["臺北市", "台北市", "新北市", "桃園市", "基隆市"].find((c) => t.includes(c) || (t.includes(c.slice(0, 2)) && !(d && d.startsWith(c.slice(0, 2)))));
+  let pick, where;
+  if (d && !/附近/.test(t)) { pick = all.filter((x) => x.s.district === d); where = d.replace(/^基隆/, "基隆"); }
+  else if (city && !/附近/.test(t)) { const c = city.replace("台", "臺"); pick = all.filter((x) => x.s.city === c); where = c; }
+  else { pick = all.filter((x) => x.commute !== null && x.commute <= p.maxCommute); where = `通勤${p.maxCommute}分鐘內`; }
+  pick.sort((a, b) => (a.commute ?? 999) - (b.commute ?? 999) || SH_ON(b.s) - SH_ON(a.s) || (b.s.units || 0) - (a.s.units || 0));
+  const top = pick.slice(0, 5), ec = top[0] ? top[0].s.city : E.ctx.cityOf(p.workDistrict), el = P.socialCheck(p, ec), R = DATA.socialRules[ec];
+  state.mapKind = "social"; state.sel = top[0]?.s.id ?? null;
+  bot(top.length
+    ? `我掃描到${where}的社宅基地有<b>${pick.length}處</b>（營運中${pick.filter((x) => SH_ON(x.s)).length}處），離${p.workDistrict}最近的：${top.map((x, i) => `<br>${i + 1}. ${esc2(x.s.name)}（${x.s.district.replace(/^基隆/, "基隆")}，${x.s.status}${x.s.units ? `，${fmt(x.s.units)}戶` : ""}），約${x.commute}分鐘`).join("")}
+      <div class="pol-mini">${statusTag(el.status === E.NO ? E.NO : E.MAYBE)}<b>${ec}社宅資格</b>：${el.status === E.NO ? "目前不符合" : "可以登記抽籤"}<div class="muted">${el.reasons.slice(0, 3).join("；")}。申請看<a href="${R.url}" target="_blank" rel="noopener">${R.where}</a>。</div></div>`
+    : `${where}目前沒有收錄到社宅基地。可以放寬通勤時間，或問我「桃園有哪些社宅」。`, { mood: top.length ? "happy" : "worried", chips: nextChips() });
+  showDash("map");
 }
 function checkInChat(t, p, c) {
   const x = E.parseListing(t), L = { kind: x.kind || "rent", district: x.district || p.workDistrict, ping: x.ping || 20, age: x.age ?? 20, rent: x.rent || 0, price: x.price || 0, households: x.households || 20, community_fund: 0, rooftop_addition: x.rooftop_addition, elevator: x.elevator, has_committee: x.has_committee };
@@ -740,19 +858,23 @@ function handleChip(c) {
   });
 }
 function demoPick() { bot("選一位示範人物：", { chips: PERSONAS.map((x) => chip(`${x.label}（${x.sub}）`, "persona", x.id)) }); }
-const INTRO_CARD = () => `<div class="intro-card"><img src="${anim("happy")}" alt="探探：屋形駕駛艙、方形輪子的小探勘車" width="200" height="200"><div><div class="intro-kicker">居住安心助手</div><div class="intro-name">探探</div><div class="intro-tags"><span>天線：查行情</span><span>警示燈：超過安心線</span><span>煞車：不讓你借過頭</span></div></div></div>`;
+const INTRO_CARD = () => `<div class="intro-card"><img src="${anim("happy")}" alt="探索家：屋形駕駛艙、方形輪子的小探勘車" width="200" height="200"><div><div class="intro-kicker">居住星系探勘車</div><div class="intro-name">探索家</div><div class="intro-tags"><span>雷達天線：讀實價登錄</span><span>警示燈：超過安心線</span><span>減速推進器：不讓你借過頭</span></div></div></div>`;
 function reset() {
   Object.assign(state, { profile: E.defaultProfile({ name: "你" }), chat: [], chips: [], filled: new Set(), pending: null, done: false, linked: false, whatIf: null, view: "chat", tab: "route", event: null, choseSafe: false });
   introduce();
 }
-// 開場：探探介紹自己的來歷，一句一句出現
+// 開場：探索家介紹自己的來歷，一句一句出現（原創的太空探險故事）
+const INTRO_EG = "你可以一題一題點選，也可以直接打一句話，例如：<br><span class=\"eg\">「28歲，月薪5萬，存了40萬，在中山上班，現在月租1萬6」</span>";
+const PLANETS = [["租得穩星", "房租在安心線內"], ["存得下星", "存滿6個月緊急預備金"], ["燃料星", "每月固定存兩成"], ["頭期款星", "頭期款過半"], ["買得起星", "在安心額度內買房"], ["成家星", "安心成家"]];
+const planetStrip = (cur = -1) => `<ol class="planets" aria-label="居住星系航線">${PLANETS.map(([n, d], i) => `<li class="${i < cur ? "done" : i === cur ? "here" : ""}"><i class="pl pl${i}" aria-hidden="true"></i><b>${n}</b><span>${d}</span></li>`).join("")}</ol>`;
 function introduce() {
   const lines = [
-    ["嗨！我是<b>探探</b>，一台小屋探勘車。", "happy", INTRO_CARD()],
-    ["我出生在城市邊緣的維修站。那裡常有人來修車，順便聊起房子：有人租到頂樓加蓋，夏天熱、颱風漏水，還不能申請補貼；有人照著銀行「最多能借」的額度買房，升息後每個月都在苦撐。", "worried"],
-    ["所以維修站的工程師把我做成一台<b>探勘車</b>：出發前先幫你把路探清楚。我的天線會讀內政部實價登錄的行情，警示燈在房租或房貸超過安心線時會亮，最重要的是這組<b>煞車</b>，它不會讓你借到住不穩的金額。", "idle"],
-    ["現在換我陪你上路。回答幾個問題，我會幫你算出：租多少才安心、每月該存多少、什麼時候買得起，還有通勤範圍內的房子。", "happy"],
-    ["你可以一題一題點選，也可以直接打一句話，例如：<br><span class=\"eg\">「28歲，月薪5萬，存了40萬，在中山上班，現在月租1萬6」</span>", "idle"],
+    ["嗨！我是<b>探索家</b>，一台在居住星系巡航的小探勘車。", "happy", INTRO_CARD()],
+    ["在這個星系，每個人都在找一顆能安心降落的星球。我在補給站看過太多迫降：有人降落在頂樓加蓋的小行星，夏天熱、颱風漏水，還領不到補給；有人照銀行「最多能借」的額度把燃料加到滿，一遇上升息風暴就卡在半路。", "worried"],
+    ["所以我被造成一台探勘車，任務是在你出發前先掃描航線。<b>雷達天線</b>讀內政部實價登錄的行情，<b>警示燈</b>在房租或房貸超過安心線時會亮，<b>減速推進器</b>會在你想借太多時幫你減速。", "idle"],
+    ["你的航線上有六顆星球，存款就是燃料，政府補助是沿路的補給站：", "happy", planetStrip()],
+    ["回答幾個問題，我就幫你畫出航線：租多少才安心、每月加多少燃料、什麼時候能登陸買房，還有北北基桃61區的登陸點和社宅基地。", "happy"],
+    [INTRO_EG, "idle"],
   ];
   const chips = [chip("用帳戶資料帶入（模擬）", "link"), chip("一題一題來", "start"), chip("看示範人物", "demo")];
   if (reduceMotion()) { lines.forEach(([h, m, c]) => bot(h, { mood: m, card: c })); state.chips = chips; return; }
@@ -768,23 +890,23 @@ function introduce() {
 function skipIntro() {
   state.introTimer?.forEach(clearTimeout); state.introTimer = [];
   state.chat = []; state.typing = false;
-  bot("嗨！我是<b>探探</b>，一台小屋探勘車，出發前先幫你把路探清楚。", { mood: "happy", card: INTRO_CARD() });
-  bot("你可以一題一題點選，也可以直接打一句話，例如：<br><span class=\"eg\">「28歲，月薪5萬，存了40萬，在中山上班，現在月租1萬6」</span>", { chips: [chip("用帳戶資料帶入（模擬）", "link"), chip("一題一題來", "start"), chip("看示範人物", "demo")] });
+  bot("嗨！我是<b>探索家</b>，居住星系的小探勘車。你的航線有六顆星球，存款是燃料，政府補助是補給站。", { mood: "happy", card: INTRO_CARD() + planetStrip() });
+  bot(INTRO_EG, { chips: [chip("用帳戶資料帶入（模擬）", "link"), chip("一題一題來", "start"), chip("看示範人物", "demo")] });
 }
 
-// 儀表板每一頁上方的探探提示
+// 儀表板每一頁上方的探索家提示
 function guide(tab, p, card, g) {
   const a = card.a, recs = tab === "map" ? E.recommend(p, state.mapKind, 10, a) : [];
   const pol = tab === "policies" ? P.ranked(p, card) : [];
   const over = p.currentRent && p.currentRent > a.affordableRent;
   const L = {
-    route: [over ? "worried" : "happy", over ? `你現在的房租比安心上限多${fmt(p.currentRent - a.affordableRent)}元。先把這一站走穩，後面的路會輕鬆很多。` : `${card.verdict}。照這條路線，每月可以存${fmt(a.monthlySaving)}元。往下看「安心煞車」，我把最多能借和建議借多少放在一起比。`],
-    map: [recs.length ? "happy" : "brake", recs.length ? `我探勘了通勤${p.maxCommute}分鐘內的物件，標出${recs.length}間付得起的。點方塊看我推薦的理由。` : "這個範圍內沒有付得起的物件，我先踩煞車。試試放寬通勤時間，或跟我說「如果月收入多5千？」"],
-    policies: ["happy", (() => { const v = pol.filter((x) => x.status !== E.NO).reduce((t, x) => t + (x.value || 0), 0); return `我比對了${pol.length}項政策，符合或可能符合的有${pol.filter((x) => x.status !== E.NO).length}項${v ? `，能換成錢的一年約${fmt(v)}元` : ""}。打開每一項看判斷依據。`; })()],
-    game: ["idle", `你的安心分數${g.score}分，是「${g.title}」。下一步：${g.goal}。`],
+    route: [over ? "worried" : "happy", over ? `偵測到亂流：你的房租比安心上限多${fmt(p.currentRent - a.affordableRent)}元。先在租得穩星站穩，後面的航程會輕鬆很多。` : `${card.verdict}。照這條航線，每月可以加${fmt(a.monthlySaving)}元燃料（存款）。往下看「減速推進器」，我把最多能借和建議借多少放在一起比。`],
+    map: state.mapKind === "social" ? ["happy", `我掃描了北北基桃的社宅基地，共${DATA.socialHousing.length}處。房子圖示越大，離${p.workDistrict}越近；點一下看你能不能申請。`] : [recs.length ? "happy" : "brake", recs.length ? `我掃描了通勤${p.maxCommute}分鐘內的登陸點，標出${recs.length}間付得起的。點方塊看推薦理由，或切到「社宅」看社宅基地。` : "這個範圍內沒有付得起的登陸點，我先啟動減速推進器。試試放寬通勤時間、切到「社宅」，或跟我說「如果月收入多5千？」"],
+    policies: ["happy", (() => { const v = pol.filter((x) => x.status !== E.NO).reduce((t, x) => t + (x.value || 0), 0); return `沿途有${pol.length}個補給站，你可以停靠的有${pol.filter((x) => x.status !== E.NO).length}個${v ? `，一年約能補給${fmt(v)}元` : ""}。打開每一項看判斷依據。`; })()],
+    game: ["idle", `你的安心分數${g.score}分，現在在「${g.title}」。下一站：${g.goal}。`],
     tools: ["idle", state.tool === "check" ? "把租屋網站上的物件文字貼到這裡，或直接貼進對話給我，我幫你看價格、合法性和負擔。" : "整建維護基金是社區的修車基金。屋齡越高越需要，先看看夠不夠。"],
   }[tab];
-  return `<div class="guide guide-${L[0]}"><img src="${anim(L[0])}" alt="" width="96" height="96"><div class="guide-bubble"><b>探探</b>${L[1]}</div></div>`;
+  return `<div class="guide guide-${L[0]}"><img src="${anim(L[0])}" alt="" width="96" height="96"><div class="guide-bubble"><b>探索家</b>${L[1]}</div></div>`;
 }
 // --- 事件綁定 ---
 function selectPin(id) { state.sel = id; renderDash(); }
