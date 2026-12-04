@@ -2,6 +2,7 @@ import * as E from "./engine.js";
 import { DATA } from "./data.js";
 import { GEO } from "./geo.js";
 import * as P from "./policies.js";
+import * as B from "./bank.js";
 
 const { fmt, wan, pct } = E;
 const $ = (s) => document.querySelector(s);
@@ -22,6 +23,7 @@ const state = {
   persona: null, profile: E.defaultProfile({ name: "你" }), choseSafe: false, event: null,
   kind: "rent", mapKind: "rent", sel: null, sample: "購屋：新店老公寓", checkText: SAMPLES["購屋：新店老公寓"], fund: 0,
   repair: { age: 35, households: 24, fund: 80, city: "臺北市", elevator: false, committee: true },
+  sll: { amount: 10, green: true, access: true, walk: false, tod: false, open: false },
   chat: [], chips: [], filled: new Set(), pending: null, done: false, linked: false, typing: false, mood: "idle",
   view: "chat", tab: "route", tool: "check", whatIf: null,
 };
@@ -456,6 +458,7 @@ function renderCheck(p, a) {
     </div>
     ${c.flags.length ? `<div class="card"><h3>要注意</h3>${c.flags.map(flag).join("")}</div>` : `<div class="card">沒有發現明顯問題。簽約前仍建議實地看屋、確認權狀與租約。</div>`}
     <div class="grid2" style="margin-top:18px"><div class="card"><h3>${res.program}${statusTag(res.status)}</h3><ul>${res.reasons.map((r) => `<li>${r}</li>`).join("")}${res.missing.map((m) => `<li>還需要確認：${m}</li>`).join("")}</ul>${res.demo.map(note).join("")}</div>${rep || `<div class="card"><h3>行情比較</h3><p>${c.ratio ? `開價是${L.district}實價登錄行情的${pct(c.ratio)}。` : "無法比較。"}</p>${note("行情為內政部實價登錄近12個月行政區平均，未依屋齡、樓層調整。")}</div>`}</div>
+    ${L.age >= 30 && !L.elevator ? `<div class="card solid" style="margin-top:18px"><b>補給艦提示（概念提案）</b>：屋齡${L.age}年、沒有電梯。${L.kind === "sale" ? "買下後可以搭配" : "如果房東願意整修，可以搭配"}老屋節能修繕貸款或自主更新與整建維護融資，把外牆隔熱、增設電梯的成本攤平。<button class="btn ghost" data-tab="policies" data-jump="bankSec" style="margin-left:8px">看提案</button></div>` : ""}
     <p class="muted" style="margin-top:16px">物件健檢是銀行的中立評估，不向任何一方收取物件廣告費；帶看、議價與簽約請洽持照的房仲或租賃住宅服務業者。</p>`;
 }
 
@@ -480,7 +483,12 @@ function renderRepair() {
     </div>
     <div class="grid2"><div class="card"><h3>修繕項目</h3><ul>${r.items.map((i) => `<li>${i.name}：${wan(i.cost)}（${i.due}）</li>`).join("") || "<li>10年內沒有主要修繕項目</li>"}</ul></div>
     <div class="card"><h3>可以研究的補助</h3><ul>${r.subsidies.map((x) => `<li>${x}</li>`).join("") || "<li>屋齡尚未達到主要補助門檻</li>"}</ul>${r.notes.map(note).join("")}</div></div>
-    <div class="card solid" style="margin-top:18px">銀行可以提供的服務（示意）：公共基金專戶、社區修繕專案貸款、補助申請文件清單。公共基金能否交付信託，需依法務部函釋與相關規定再確認。</div>`;
+    <div class="card solid" style="margin-top:18px"><b>補給艦可以怎麼幫（概念提案）</b><ul>
+      <li><b>自主更新與整建維護融資</b>：用公共基金專戶與政府補助當還款來源，管委會不必等建商也能拉皮、補強${s.elevator ? "" : "、增設電梯"}。</li>
+      ${s.elevator ? "" : `<li><b>老屋節能修繕貸款</b>：外牆隔熱、增設無障礙電梯可享減碼（示意）。</li>`}
+      ${s.age >= 30 ? `<li><b>安養信託＋都更一條龍</b>：社區有長輩擔心重建期間的住處與產權時，由銀行當公正第三方保障租金、醫療支出與分回房屋。</li>` : ""}
+      </ul><button class="btn ghost" data-tab="policies" data-jump="bankSec">看四個槓桿</button>
+      <p class="muted" style="margin:8px 0 0">公共基金能否交付信託，需依法務部函釋與相關規定再確認。</p></div>`;
 }
 
 // ---------- 政策清單 ----------
@@ -496,7 +504,31 @@ function renderPolicies(p, card) {
       <div class="muted">申請期間：${x.period}<br>怎麼申請：${x.how}</div>
       <div class="pol-src">來源：${x.sources.map((s) => `<a href="${s.url}" target="_blank" rel="noopener">${s.title}</a>`).join("、")}</div>
     </details>`).join("")}</div>
-    ${note("規則依2026年12月查到的公告與報導整理；實際資格以主管機關審查為準。財產（動產、不動產）條件本工具未判斷。")}`;
+    ${note("規則依2026年12月查到的公告與報導整理；實際資格以主管機關審查為準。財產（動產、不動產）條件本工具未判斷。")}
+    ${bankSection(p, card)}`;
+}
+
+// ---------- 補給艦：銀行怎麼改變居住系統（概念提案） ----------
+function sllCard() {
+  const s = state.sll, r = B.sllCalc(s.amount, s);
+  return `<div class="card sll"><h4>試算：人本空間SLL（示意）</h4>
+    <label class="sll-amt">融資金額<input type="number" min="1" max="500" data-sll="amount" value="${s.amount}">億元</label>
+    <div class="sll-kpi">${B.SLL_KPI.map(([k, n]) => `<label class="chk"><input type="checkbox" data-sll="${k}" ${s[k] ? "checked" : ""}>${n}</label>`).join("")}</div>
+    <div class="sll-out"><span>達成<b>${r.n}</b>項，減碼<b>${(r.bp / 100).toFixed(2)}</b>個百分點</span><span>每年少付利息約<b>${wan(r.yearly)}</b></span></div>
+    <p class="muted" style="margin:6px 0 0">每項指標減碼0.05個百分點、最多0.25個百分點，為示意參數；實際條件由銀行與借款人約定。</p></div>`;
+}
+function bankSection(p, card) {
+  const mine = B.forUser(p, card.a), byId = Object.fromEntries(B.IDEAS.map((x) => [x.id, x]));
+  const idea = (x) => `<details class="card idea"><summary><b>${x.name}</b><span class="muted">${x.who}</span></summary>
+      <p>${x.what}</p><p><b>對銀行：</b>${x.bank}</p><p><b>對你：</b>${x.you}</p>
+      ${x.sources.length ? `<div class="pol-src">依據：${x.sources.map((s) => `<a href="${s.url}" target="_blank" rel="noopener">${s.title}</a>`).join("、")}</div>` : ""}</details>`;
+  return `<section class="bank" id="bankSec" aria-labelledby="bankH">
+    <h3 class="bank-h" id="bankH"><span class="bank-ship" aria-hidden="true"></span>補給艦：金融怎麼改變居住系統</h3>
+    <p class="lede" style="font-size:17px">補給站是政府的補助，補給艦是銀行。以下是我們對華南銀行的概念提案：從「提供不動產資金」走向「一起改變居住系統」，用四個槓桿讓資金流向可負擔、人本、永續的住宅。</p>
+    <div class="card bank-you"><b>和你有關的</b><ul>${mine.map(([id, t]) => `<li><b>${byId[id].name}</b>：${t}</li>`).join("")}</ul></div>
+    ${B.LEVERS.map((L) => `<div class="lever"><div class="lever-h"><span class="lv-n">槓桿${L.id}</span><b>${L.name}</b><span class="muted">${L.line}</span></div>
+      ${B.IDEAS.filter((x) => x.lever === L.id).map(idea).join("")}${L.id === 2 ? sllCard() : ""}</div>`).join("")}
+    ${note("這一區是參賽團隊對華南銀行的概念提案，不是華南銀行現有產品或官方立場；利率減碼等數字為示意。")}</section>`;
 }
 
 // ---------- 主畫面 ----------
@@ -694,7 +726,7 @@ function finishCollect() {
 }
 function nextChips() {
   const p = state.profile;
-  return [chip("幫我找房", "ask", "找房"), chip("附近有社宅嗎？", "ask", "附近社宅"), chip("我能申請哪些補助？", "ask", "補助"), chip("如果月收入多5千？", "ask", "如果月薪多5000"),
+  return [chip("幫我找房", "ask", "找房"), chip("附近有社宅嗎？", "ask", "附近社宅"), chip("銀行還能怎麼幫？", "ask", "銀行還能怎麼幫"), chip("我能申請哪些補助？", "ask", "補助"), chip("如果月收入多5千？", "ask", "如果月薪多5000"),
     chip(p.goal === "rent" ? "租多久比較划算？" : "買房要存多久？", "ask", "頭期款"), chip("升息會怎樣？", "ask", "升息"), chip("來一場太空天氣", "ask", "事件"), chip("貼物件給我健檢", "ask", "健檢")];
 }
 
@@ -740,6 +772,13 @@ function answer(text) {
   }
   // 社會住宅：位置與資格（放在更新條件之前，避免「中壢有社宅嗎」被當成換工作地點）
   if (/(社宅|社會住宅|公宅|公共住宅|安居|好室)/.test(t)) return socialInChat(t, p);
+  if (/(華南|補給艦|永續|ESG|社會責任|SLL|信託|系統改變|銀行(還)?(能|可以|會)(做|怎麼|幫|改變))/i.test(t)) {
+    const mine = B.forUser(p, E.assess(p)), byId = Object.fromEntries(B.IDEAS.map((x) => [x.id, x]));
+    bot(`補給站是政府的補助，<b>補給艦</b>是銀行。我們提案華南銀行用四個槓桿，從「提供不動產資金」走向「一起改變居住系統」：${B.LEVERS.map((L) => `<br>${L.id}. <b>${L.name}</b>：${L.line}`).join("")}
+      <br>跟你最有關的是「${byId[mine[0][0]].name}」：${mine[0][1]}<div class="muted">這是參賽團隊的概念提案，不是華南銀行現有產品。</div>`, { mood: "happy", chips: nextChips() });
+    showDash("policies"); setTimeout(() => document.getElementById("bankSec")?.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" }), 450);
+    return;
+  }
   // 直接更新條件：「我加薪了，月薪6萬」
   const f = parse(t), keys = Object.keys(f).filter((k) => k !== "rent" || !f.housing);
   if (keys.length) {
@@ -923,7 +962,7 @@ document.addEventListener("click", (e) => {
   const ds = t.dataset;
   if (ds.chip != null) { const c = state.chips[+ds.chip]; state.chips = []; if (c.act === "skipIntro") { skipIntro(); render(); return; } handleChip(c); return; }
   if (ds.view) { state.view = ds.view; render(); window.scrollTo(0, 0); if (ds.view === "dash") { enter($("#dash")); if (state.tab === "map") { fitKey = ""; setTimeout(() => { renderDash(); LM && LM.invalidateSize(); }, 80); } } else enter($("#chat")); return; }
-  if (ds.tab) { setTab(ds.tab); return; }
+  if (ds.tab) { setTab(ds.tab); if (ds.jump) setTimeout(() => document.getElementById(ds.jump)?.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" }), 450); return; }
   if (t.id === "fab") { state.view = "chat"; render(); enter($("#chat")); return; }
   if (ds.tool) { state.tool = ds.tool; renderDash(); enter($("#tools-body")); return; }
   if (ds.act === "safe") { state.choseSafe = true; bot("你選了建議額度。升息時你還有餘裕，這是很穩的決定。", { mood: "happy", chips: nextChips() }); }
@@ -943,6 +982,8 @@ document.addEventListener("click", (e) => {
   const y = window.scrollY; render(); window.scrollTo(0, y);
 });
 document.addEventListener("change", (e) => {
+  const sl = e.target.closest("[data-sll]");
+  if (sl) { const k = sl.dataset.sll; state.sll[k] = sl.type === "checkbox" ? sl.checked : Math.max(1, Math.min(500, +sl.value || 1)); const box = sl.closest(".sll"); if (box) { box.outerHTML = sllCard(); } return; }
   const el = e.target;
   if (!el.dataset.r) return;
   const k = el.dataset.r; state.repair[k] = el.type === "checkbox" ? el.checked : el.type === "number" ? +el.value : el.value;

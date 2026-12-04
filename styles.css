@@ -530,3 +530,25 @@ details.more[open]{padding-bottom:12px}
 .sh-rules{margin-top:10px;border-top:1px solid var(--line, #d8dde2);padding-top:8px}
 .sh-rules summary{cursor:pointer;font-weight:600}
 .sh-rules ul{margin:6px 0 0}
+/* 補給艦：銀行的系統性角色（概念提案） */
+.bank{margin-top:40px;padding-top:24px;border-top:4px solid var(--skyblue)}
+.bank-h{display:flex;align-items:center;gap:10px;font-size:24px;margin:0 0 8px}
+.bank-ship{width:40px;height:24px;flex:none;background:var(--deep);border-radius:40% 60% 60% 40%/50%;position:relative}
+.bank-ship::before{content:"";position:absolute;right:6px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--skyblue)}
+.bank-ship::after{content:"";position:absolute;left:-10px;top:8px;width:12px;height:8px;border-radius:50%;background:var(--orange)}
+.bank-you{background:#eef7ff}
+.bank-you ul{margin:8px 0 0}
+.lever{margin-top:22px}
+.lever-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;margin-bottom:10px}
+.lv-n{background:var(--deep);color:#fff;font-size:13px;padding:2px 10px;border-radius:var(--r-pill)}
+.lever-h b{font-size:18px}
+.idea{margin:0 0 10px}
+.idea summary{cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.idea p{margin:8px 0}
+.sll h4{margin:0 0 10px;font-size:17px}
+.sll-amt{display:flex;align-items:center;gap:8px;font-weight:600}
+.sll-amt input{width:90px;padding:6px 8px;border:2px solid var(--deep);border-radius:var(--r-sm);font:inherit}
+.sll-kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px 14px;margin:12px 0}
+.sll-out{display:flex;flex-wrap:wrap;gap:8px 24px;background:#e3f3e2;padding:10px 14px;border-radius:var(--r-sm);font-size:16px}
+.sll-out b{font-size:20px;margin:0 2px}
+#bankSec{scroll-margin-top:96px}
