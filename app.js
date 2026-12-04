@@ -41,6 +41,7 @@ const MOCK_ACCOUNT = { monthlyIncome: 52000, savings: 430000, monthlyDebt: 0 };
 
 // ---------- 1. 居住路線圖 ----------
 function routeSVG(p, g, card) {
+  const a = card.a, years = card.plan.years == null ? null : Math.round(card.plan.years * 10) / 10;
   const done = [
     g.rr <= DATA.params.safe_housing_cost_ratio,
     p.claimedSubsidy || card.rent.status === E.NO,
@@ -49,26 +50,50 @@ function routeSVG(p, g, card) {
     g.dp >= 0.5,
     g.dp >= 1 && card.a.safePrice >= card.plan.targetPrice,
   ];
-  const names = ["租得穩", "補貼到手", "防震存款", "先存再花", "頭期款半程", p.goal === "rent" ? "長期安居" : "安心成家"];
+  const names = ["租得穩星", "補給站", "存得下星", "燃料星", "頭期款星", p.goal === "rent" ? "安居星" : "成家星"];
   const subs = ["居住支出≤收入30%", "租補申請或不需要", "存滿6個月生活費", "發薪日自動轉存", "頭期款進度50%", "在安心額度內成家"];
-  const cur = done.findIndex((d) => !d);
-  const W = 1000, y = 64, xs = names.map((_, i) => 70 + i * (W - 140) / (names.length - 1));
-  const lastDone = cur === -1 ? names.length - 1 : Math.max(0, cur);
-  let s = `<svg viewBox="0 0 ${W} 180" role="img" aria-label="居住路線圖：目前在第${cur === -1 ? names.length : cur + 1}站" font-family="Inter, Noto Sans TC, sans-serif">`;
-  s += `<line x1="${xs[0]}" y1="${y}" x2="${xs.at(-1)}" y2="${y}" stroke="#d5dbe0" stroke-width="10"/>`;
-  s += `<line x1="${xs[0]}" y1="${y}" x2="${xs[lastDone]}" y2="${y}" stroke="#5fb4e5" stroke-width="10"/>`;
+  const amt = card.rent.figures && card.rent.figures.amount;
+  const vals = [`房租上限 ${fmt(a.affordableRent)}元`, card.rent.status === E.NO ? "不需要租補" : amt ? `租補 每月${fmt(amt)}元` : "可申請租補",
+    `預備金 ${Math.min(100, Math.round(g.cover * 100))}%`, `每月加油 ${fmt(a.monthlySaving)}元`, `頭期款 ${Math.min(100, Math.round(g.dp * 100))}%`, `安心房價 ${wan(a.safePrice)}`];
+  const cur = done.findIndex((d) => !d), here = cur === -1 ? names.length - 1 : cur;
+  const W = 1000, H = 440, P = [[96, 352], [262, 246], [430, 322], [596, 196], [762, 270], [912, 120]];
+  const col = ["#4cb648", "#ffdd00", "#5fb4e5", "#f39200", "#e46b8c", "#8fd0f5"];
+  let seed = 7; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+  const curve = (pts) => pts.map((q, i) => i === 0 ? `M${q[0]} ${q[1]}` : (() => { const p0 = pts[i - 1], mx = (p0[0] + q[0]) / 2; return `C${mx} ${p0[1]} ${mx} ${q[1]} ${q[0]} ${q[1]}`; })()).join(" ");
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="居住星系導航圖：目前在${names[here]}" font-family="Inter, Noto Sans TC, sans-serif">
+    <defs><radialGradient id="ncbg" cx="70%" cy="10%" r="90%"><stop offset="0" stop-color="#1f3d66"/><stop offset=".6" stop-color="#0f1b2e"/><stop offset="1" stop-color="#0a1322"/></radialGradient>
+    <filter id="ncglow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+    <rect width="${W}" height="${H}" fill="url(#ncbg)"/>`;
+  for (let i = 0; i < 90; i++) s += `<circle cx="${(rnd() * W).toFixed(0)}" cy="${(rnd() * H).toFixed(0)}" r="${(rnd() * 1.4 + .3).toFixed(1)}" fill="#fff" opacity="${(rnd() * .6 + .2).toFixed(2)}"/>`;
+  for (let r = 120; r <= 520; r += 100) s += `<circle cx="${W - 40}" cy="${H + 40}" r="${r}" fill="none" stroke="#5fb4e5" stroke-opacity=".08" stroke-width="1.5"/>`;
+  for (let x = 100; x < W; x += 100) s += `<line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="#5fb4e5" stroke-opacity=".05"/>`;
+  // 羅盤
+  s += `<g transform="translate(${W - 62} ${H - 58})" opacity=".7"><circle r="26" fill="none" stroke="#86ccf3" stroke-width="1.5"/><path d="M0 -22 L5 0 L0 22 L-5 0Z" fill="#86ccf3"/><path d="M0 -22 L5 0 L-5 0Z" fill="#ffdd00"/><text y="-32" fill="#86ccf3" font-size="12" text-anchor="middle" font-weight="700">N</text></g>`;
+  // HUD
+  s += `<g transform="translate(26 26)"><rect width="300" height="${years != null ? 96 : 72}" rx="12" fill="#0a1322" fill-opacity=".75" stroke="#2b3e57"/>
+    <text x="16" y="28" fill="#86ccf3" font-size="13" font-weight="700" letter-spacing="2">居住星系導航圖</text>
+    <text x="16" y="54" fill="#fff" font-size="18" font-weight="700">目前航段：${names[here]}${here < names.length - 1 ? ` → ${names[here + 1]}` : ""}</text>
+    ${years != null ? `<text x="16" y="80" fill="#ffdd00" font-size="15" font-weight="700">預計${years}年抵達頭期款星</text>` : ""}</g>`;
+  // 航線
+  s += `<path d="${curve(P)}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="3" stroke-dasharray="2 10" stroke-linecap="round"/>`;
+  if (here > 0) s += `<path d="${curve(P.slice(0, here + 1))}" fill="none" stroke="#5fb4e5" stroke-width="5" stroke-linecap="round" filter="url(#ncglow)"/>`;
   names.forEach((n, i) => {
-    const x = xs[i], here = i === cur, ok = done[i], r = here ? 15 : 11;
-    const fill = here ? "#24323f" : ok ? "#5fb4e5" : "#ffffff";
-    s += `<rect x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" fill="${fill}" stroke="#24323f" stroke-width="3"/>`;
-    s += `<text x="${x}" y="${y - 26}" fill="#55606b" font-size="13" font-weight="500" text-anchor="middle">${String(i + 1).padStart(2, "0")}</text>`;
-    s += `<text x="${x}" y="${y + 42}" fill="#24323f" font-size="18" font-weight="700" text-anchor="middle">${n}</text>`;
-    s += `<text x="${x}" y="${y + 64}" fill="#55606b" font-size="13" text-anchor="middle">${ok ? "已完成" : subs[i]}</text>`;
-    if (here) s += `<rect x="${x - 46}" y="${y + 76}" width="92" height="26" fill="#24323f"/><text x="${x}" y="${y + 94}" fill="#ffffff" font-size="14" font-weight="700" text-anchor="middle">你在這裡</text>`;
+    const [x, y] = P[i], ok = done[i] && i !== here, isHere = i === here, r = isHere ? 30 : 22;
+    if (isHere) s += `<circle cx="${x}" cy="${y}" r="${r + 14}" fill="${col[i]}" opacity=".18"><animate attributeName="r" values="${r + 8};${r + 18};${r + 8}" dur="2.4s" repeatCount="indefinite"/></circle>`;
+    s += `<circle cx="${x}" cy="${y}" r="${r}" fill="${col[i]}" stroke="#e6edf5" stroke-width="${isHere ? 4 : 2.5}" opacity="${ok || isHere ? 1 : .55}"/>`;
+    if (i === 2 || i === 5) s += `<ellipse cx="${x}" cy="${y}" rx="${r + 12}" ry="${r * .32}" fill="none" stroke="#e6edf5" stroke-width="2.5" transform="rotate(-18 ${x} ${y})" opacity="${ok || isHere ? 1 : .55}"/>`;
+    if (ok) s += `<path d="M${x - 9} ${y} l6 7 l12 -14" fill="none" stroke="#0d1726" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+    const below = y < 230 || isHere, ly = below ? y + r + 30 : y - r - 40;
+    s += `<text x="${x}" y="${ly}" fill="#fff" font-size="${isHere ? 20 : 17}" font-weight="700" text-anchor="middle">${n}</text>`;
+    s += `<text x="${x}" y="${ly + 22}" fill="${isHere ? "#ffdd00" : "#9fb1c5"}" font-size="14" font-weight="${isHere ? 700 : 500}" text-anchor="middle">${vals[i]}</text>`;
   });
+  // 探索家
+  const [hx, hy] = P[here];
+  s += `<g><image href="${BUDDIES[buddy][2]}-happy.png" x="${hx - 34}" y="${hy - 108}" width="68" height="68"><animateTransform attributeName="transform" type="translate" values="0 0;0 -5;0 0" dur="2.6s" repeatCount="indefinite"/></image>
+    <rect x="${hx + 30}" y="${hy - 92}" width="84" height="26" rx="13" fill="#ffdd00"/><text x="${hx + 72}" y="${hy - 74}" fill="#0d1726" font-size="13" font-weight="800" text-anchor="middle">你在這裡</text></g>`;
   s += "</svg>";
-  const list = `<ol class="route-v">${names.map((n, i) => `<li class="${done[i] ? "ok" : ""} ${i === cur ? "here" : ""}"><span class="sq"></span><div><b>${String(i + 1).padStart(2, "0")}　${n}</b>${i === cur ? `<span class="here-tag">你在這裡</span>` : ""}<div class="muted">${done[i] ? "已完成" : subs[i]}</div></div></li>`).join("")}</ol>`;
-  return s + list;
+  const list = `<ol class="route-v">${names.map((n, i) => `<li class="${done[i] ? "ok" : ""} ${i === cur ? "here" : ""}"><span class="sq"></span><div><b>${String(i + 1).padStart(2, "0")}　${n}</b>${i === cur ? `<span class="here-tag">你在這裡</span>` : ""}<div class="muted">${done[i] ? "已完成" : subs[i]}・${vals[i]}</div></div></li>`).join("")}</ol>`;
+  return { svg: `<div class="nav-chart">${s}</div>`, list, here: names[here], next: names[here + 1] };
 }
 
 function renderRoute(p, card, g) {
@@ -90,11 +115,12 @@ function renderRoute(p, card, g) {
       <div class="split-bar">${parts.map(([k, v, c]) => `<span style="width:${(v / tot) * 100}%;background:${c}" title="${k}${fmt(v)}元"></span>`).join("")}</div>
       <div class="split-legend">${parts.map(([k, v, c, i]) => `<div><i style="background:${c}"></i><span>${k}</span><b>${fmt(v)}元</b></div>`).join("")}</div>
       ${over ? flag(`你現在月租${fmt(p.currentRent)}元，比安心上限多${fmt(p.currentRent - a.affordableRent)}元。`) : ""}</div>`;
+  const nav = routeSVG(p, g, card);
   $("#route").innerHTML = `${head("你的人生航線", "route", ["id"])}
     <div class="muted">${p.name}的建議</div><div class="verdict">${card.verdict}</div>
-    <div class="planet-k">艦長，你現在的位置：<b>${PLANETS[g.level - 1][0]}</b>，下一站<b>${PLANETS[g.level][0]}</b></div>${planetStrip(g.level - 1)}
+    ${nav.svg}<div class="route">${nav.list}</div>
+    <button class="lvl-link" data-tab="game"><span>${ICON.coins}</span><span><b>艦長等級 Lv.${g.level}</b><span class="muted">${g.title}・安心分數${g.score}</span></span><span aria-hidden="true">›</span></button>
     ${split}
-    <div class="route">${routeSVG(p, g, card)}</div>
     <div class="metrics">
       <div class="metric id">${ICON.wallet}<div class="k">居住支出安心上限</div><div class="v">${fmt(a.affordableRent)}元</div></div>
       <div class="metric">${ICON.piggy}<div class="k">照這樣租屋每月可存</div><div class="v">${fmt(a.monthlySaving)}元</div></div>
@@ -572,6 +598,10 @@ function render() {
   $("#viewSwitch").hidden = !state.done;
   $("#viewSwitch").innerHTML = `<button data-view="chat" aria-pressed="${state.view === "chat"}">${ic("people")}對話</button><button data-view="dash" aria-pressed="${state.view === "dash"}">${ic("route")}儀表板</button>`;
   $("#dash").hidden = !state.done;
+  const BN = [["chat", bname(), null], ["route", "航線", "route"], ["map", "星圖", "map"], ["policies", "補給站", "doc"], ["tools", "工具艙", "tools"]];
+  const cur = state.view === "chat" ? "chat" : state.tab === "game" ? "route" : state.tab;
+  $("#bottomNav").hidden = !state.done;
+  $("#bottomNav").innerHTML = BN.map(([k, l, i]) => `<button data-nav="${k}" aria-current="${cur === k ? "page" : "false"}">${i ? ic(i) : `<img src="${BUDDIES[buddy][2]}-idle.png" alt="" width="28" height="28">`}<span>${l}</span></button>`).join("");
   renderChat(); renderDash();
   const last = [...state.chat].reverse().find((m) => m.who === "bot");
   $("#fabText").textContent = last ? last.plain : "";
@@ -608,15 +638,23 @@ function bot(html, { mood = "idle", chips = null, card = null } = {}) {
 function me(text) { state.chat.push({ who: "me", html: esc2(text), plain: text }); }
 const chip = (label, act, extra = "") => ({ label, act, extra });
 const MOOD_ZH = { idle: "巡航中", happy: "訊號良好", worried: "偵測到亂流", brake: "啟動減速推進器" };
-const anim = (mood) => `assets/tantan-${mood}.${reduceMotion() ? "png" : "webp"}`;
+// 三位原創領航員，使用者可以自己選
+const BUDDIES = { tantan: ["探索家", "探勘車：一步一步穩穩探路", "assets/tantan"], fangzhou: ["方舟", "小火箭：帶著家一起起飛", "assets/companions/fangzhou"], huanhuan: ["環環", "小行星：頭上頂著一個家", "assets/companions/huanhuan"] };
+let buddy = "tantan";
+try { const b = localStorage.getItem("hn-buddy"); if (BUDDIES[b]) buddy = b; } catch (e) { /* 預覽環境沒有儲存空間 */ }
+const bsrc = (mood, ext) => `${BUDDIES[buddy][2]}-${mood}.${ext}`;
+const bname = () => BUDDIES[buddy][0];
+const anim = (mood) => bsrc(mood, reduceMotion() ? "png" : "webp");
+const buddyPicker = () => `<div class="buddy-pick" role="group" aria-label="選擇你的領航員">${Object.entries(BUDDIES).map(([k, [n, d, base]]) => `<button data-buddy="${k}" aria-pressed="${k === buddy}"><img src="${base}-happy.png" alt="" width="84" height="84"><b>${n}</b><span>${d}</span></button>`).join("")}</div>`;
 
 function renderChat() {
   const box = $("#msgs");
   box.innerHTML = state.chat.map((m, i) => m.who === "bot"
-    ? `<div class="msg bot"><img src="assets/tantan-${i === state.chat.length - 1 || !state.chat.slice(i + 1).some((x) => x.who === "bot") ? state.mood : "idle"}.png" alt="" class="av">
+    ? `<div class="msg bot"><img src="${BUDDIES[buddy][2]}-${i === state.chat.length - 1 || !state.chat.slice(i + 1).some((x) => x.who === "bot") ? state.mood : "idle"}.png" alt="" class="av">
         <div class="bubble">${m.html}${m.card || ""}</div></div>`
-    : `<div class="msg me"><div class="bubble">${m.html}</div></div>`).join("") + (state.typing ? `<div class="msg bot"><img src="assets/tantan-idle.png" alt="" class="av"><div class="bubble typing"><span></span><span></span><span></span></div></div>` : "");
+    : `<div class="msg me"><div class="bubble">${m.html}</div></div>`).join("") + (state.typing ? `<div class="msg bot"><img src="${BUDDIES[buddy][2]}-idle.png" alt="" class="av"><div class="bubble typing"><span></span><span></span><span></span></div></div>` : "");
   $("#chatChips").innerHTML = state.typing ? "" : state.chips.map((c, i) => `<button class="qchip" data-chip="${i}">${c.label}</button>`).join("");
+  const hn = document.querySelector(".chat-head b"); if (hn) hn.textContent = bname();
   const hi = $("#chatHeadImg"), want = anim(state.mood);
   if (!hi.src.endsWith(want)) { hi.src = want; hi.classList.remove("react"); void hi.offsetWidth; hi.classList.add("react"); }
   $("#chatMood").textContent = MOOD_ZH[state.mood];
@@ -915,6 +953,7 @@ function introduce() {
     ["所以我被造成一台探勘車，任務是在你出發前先掃描航線。<b>雷達天線</b>讀內政部實價登錄的行情，<b>警示燈</b>在房租或房貸超過安心線時會亮，<b>減速推進器</b>會在你想借太多時幫你減速。", "idle"],
     ["這趟探險由你掌舵，我負責導航。你的人生航線上有六顆星球，存款就是燃料，政府補助是沿路的補給站，銀行是可以並肩的補給艦：", "happy", planetStrip()],
     ["告訴我你的起飛條件，我就幫你畫出航線：租多少才安心、每月加多少燃料、什麼時候能登陸買房，還有北北基桃61區的登陸點和社宅基地。", "happy"],
+    ["先選一位陪你出航的領航員吧（之後隨時可以換）。這趟太空探險的靈感，來自華南銀行的品牌吉祥物小n：我們想替小n的世界，多準備幾位陪年輕人找家的夥伴。", "happy", buddyPicker()],
     [INTRO_EG, "idle"],
   ];
   const chips = [chip("用帳戶資料帶入（模擬）", "link"), chip("一題一題來", "start"), chip("看示範人物", "demo")];
@@ -931,7 +970,7 @@ function introduce() {
 function skipIntro() {
   state.introTimer?.forEach(clearTimeout); state.introTimer = [];
   state.chat = []; state.typing = false;
-  bot("嗨，艦長！我是<b>探索家</b>，陪你進行人生太空探險的領航探勘車。你的航線有六顆星球，存款是燃料，政府補助是補給站。", { mood: "happy", card: INTRO_CARD() + planetStrip() });
+  bot("嗨，艦長！我是<b>探索家</b>，陪你進行人生太空探險的領航探勘車。你的航線有六顆星球，存款是燃料，政府補助是補給站。", { mood: "happy", card: INTRO_CARD() + planetStrip() + buddyPicker() });
   bot(INTRO_EG, { chips: [chip("用帳戶資料帶入（模擬）", "link"), chip("一題一題來", "start"), chip("看示範人物", "demo")] });
 }
 
@@ -947,7 +986,7 @@ function guide(tab, p, card, g) {
     game: ["idle", `你的安心分數${g.score}分，現在在「${g.title}」。下一站：${g.goal}。`],
     tools: ["idle", state.tool === "check" ? "把租屋網站上的物件文字貼到這裡，或直接貼進對話給我，我幫你看價格、合法性和負擔。" : "整建維護基金是社區的修車基金。屋齡越高越需要，先看看夠不夠。"],
   }[tab];
-  return `<div class="guide guide-${L[0]}"><img src="${anim(L[0])}" alt="" width="96" height="96"><div class="guide-bubble"><b>探索家</b>${L[1]}</div></div>`;
+  return `<div class="guide guide-${L[0]}"><img src="${anim(L[0])}" alt="" width="96" height="96"><div class="guide-bubble"><b>${bname()}</b>${L[1]}</div></div>`;
 }
 // --- 事件綁定 ---
 function selectPin(id) { state.sel = id; renderDash(); }
@@ -964,6 +1003,17 @@ document.addEventListener("click", (e) => {
   const ds = t.dataset;
   if (ds.chip != null) { const c = state.chips[+ds.chip]; state.chips = []; if (c.act === "skipIntro") { skipIntro(); render(); return; } handleChip(c); return; }
   if (ds.view) { state.view = ds.view; render(); window.scrollTo(0, 0); if (ds.view === "dash") { enter($("#dash")); if (state.tab === "map") { fitKey = ""; setTimeout(() => { renderDash(); LM && LM.invalidateSize(); }, 80); } } else enter($("#chat")); return; }
+  if (ds.buddy) {
+    buddy = ds.buddy; try { localStorage.setItem("hn-buddy", buddy); } catch (e) { /* 略 */ }
+    state.chat.forEach((m) => { if (m.card && m.card.includes("buddy-pick")) m.card = m.card.replace(/<div class="buddy-pick"[\s\S]*?<\/div>/, buddyPicker()); });
+    state.mood = "happy"; render(); return;
+  }
+  if (ds.nav) {
+    if (ds.nav === "chat") { state.view = "chat"; render(); enter($("#chat")); window.scrollTo(0, 0); return; }
+    state.view = "dash"; state.tab = ds.nav; render(); enter(document.querySelector(`.pane[data-pane="${ds.nav}"]`)); window.scrollTo(0, 0);
+    if (ds.nav === "map") { fitKey = ""; setTimeout(() => { renderDash(); LM && LM.invalidateSize(); }, 80); }
+    return;
+  }
   if (ds.tab) { setTab(ds.tab); if (ds.jump) setTimeout(() => document.getElementById(ds.jump)?.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" }), 450); return; }
   if (t.id === "fab") { state.view = "chat"; render(); enter($("#chat")); return; }
   if (ds.tool) { state.tool = ds.tool; renderDash(); enter($("#tools-body")); return; }

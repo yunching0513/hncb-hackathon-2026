@@ -585,3 +585,133 @@ details.more[open]{padding-bottom:12px}
   .sh-illo{width:80px;height:60px}
   .sh-card h3,.sh-card .card-top{padding-right:86px}
 }
+
+/* ===================== 深色太空主題 ===================== */
+:root{
+  --white:#111d30;--deep:#e6edf5;--muted:#9fb1c5;--line:#2b3e57;--tint:#18294270;--blueink:#86ccf3;
+  --ink:#0d1726;--panel:#111d30;--panel2:#16263d;--glow:0 0 0 1px rgba(95,180,229,.25),0 8px 30px rgba(0,0,0,.35);
+}
+html{background:#0a1322}
+body{background:
+  radial-gradient(1px 1px at 12% 18%,#fff9 50%,transparent 51%),radial-gradient(1px 1px at 72% 8%,#fff8 50%,transparent 51%),
+  radial-gradient(1.5px 1.5px at 38% 62%,#fff7 50%,transparent 51%),radial-gradient(1px 1px at 88% 44%,#fff9 50%,transparent 51%),
+  radial-gradient(1px 1px at 22% 84%,#fff6 50%,transparent 51%),radial-gradient(1.5px 1.5px at 58% 30%,#fff6 50%,transparent 51%),
+  radial-gradient(1px 1px at 94% 90%,#fff7 50%,transparent 51%),radial-gradient(1px 1px at 4% 52%,#fff7 50%,transparent 51%),
+  radial-gradient(1200px 700px at 85% -10%,#1d3a63 0%,transparent 60%),radial-gradient(900px 600px at -10% 110%,#2a1f4d 0%,transparent 60%),#0a1322;
+  background-size:420px 420px,420px 420px,420px 420px,420px 420px,420px 420px,420px 420px,420px 420px,420px 420px,auto,auto,auto;
+  background-attachment:fixed;color:var(--deep)}
+.icon{stroke:var(--deep)}
+/* 面板 */
+.chat{background:rgba(13,23,38,.82);backdrop-filter:blur(6px)}
+.chat-head{background:linear-gradient(90deg,#162a47,#111d30)}
+.card,.bubble,.qchip,.seg button,.dash-tabs button,.composer,.esg-c,.idea,.pol,.split,.scorebox,.event,.reclist,.mapfig,.form{background-color:var(--panel)}
+.card,.esg-c,.guide,.split,.pol{box-shadow:var(--glow)}
+.guide,.intro-card,.bank-you{background:linear-gradient(90deg,#17304f,#14233a) !important}
+.sll-out{background:#16391f !important}
+.flag{background:#3a2610}
+.note{background:#33300f;color:var(--deep)}
+.planets li span{color:var(--muted)}
+.planets .pl{border-color:#e6edf5}
+/* 彩色底上一律用深色字 */
+.band,.band *,.metric.id,.metric.id *,.card.solid,.card.solid *,.s-ok,.s-maybe,.cat.c-move,.cat.c-event,.cat.c-info,.cat.c-id,.r-high,.r-mid,.r-low,
+.btn:disabled,.badge.on,.lf-pin.on,.reclist button[aria-pressed="true"],.reclist button[aria-pressed="true"] *,.chip[aria-pressed="true"],
+.msg.me .bubble,.msg.me .bubble *,.dash-tabs button[aria-pressed="true"],.dash-tabs button[aria-pressed="true"] *,.lf-sh.on,.planets li.here b,
+.view-switch button[aria-pressed="true"],.tool-seg button[aria-pressed="true"],.lv-n,.sll-out b{color:var(--ink) !important}
+.dash-tabs button[aria-pressed="true"] .icon,.card.solid .icon,.metric.id .icon,.view-switch button[aria-pressed="true"] .icon{stroke:var(--ink)}
+.dash-tabs button[aria-pressed="true"]{box-shadow:inset 0 -4px 0 var(--yellow)}
+.seg button[aria-pressed="true"]{background:var(--skyblue);color:var(--ink)}
+.btn{background:var(--skyblue);color:var(--ink)}
+.btn.ghost{background:transparent;color:var(--deep);border-color:var(--deep)}
+.lv-n{background:var(--yellow)}
+.s-no{background:transparent}
+.cat{background:#22344d}
+.metric.id{background:linear-gradient(135deg,#5fb4e5,#8fd0f5)}
+.card.solid{background:linear-gradient(135deg,#5fb4e5,#8fd0f5)}
+.msg.me .bubble{background:linear-gradient(135deg,#5fb4e5,#8fd0f5)}
+.lede,.verdict{color:#f3f7fb}
+.verdict{text-shadow:0 0 18px rgba(95,180,229,.35)}
+.sec-head{border-top-color:#5fb4e5}
+.esg-E .esg-k{background:#3f9a3a}.esg-S .esg-k{background:#2f86c2}.esg-G .esg-k{background:#5a6c82}
+.esg-c p.muted{color:#b8d9ee}
+/* 插圖放在亮色舷窗裡 */
+.illo{background:radial-gradient(circle at 30% 25%,#f4fbff,#d7ebf8);border-radius:20px;padding:6px;box-shadow:0 0 0 3px #2b3e57,0 0 24px rgba(95,180,229,.35)}
+.ico{background:#e8f4fc;border-radius:12px;padding:4px}
+.lf-sh .ico{background:none}
+/* 地圖：底圖轉夜間 */
+.leaflet-container{background:#0d1726}
+.mapfig.leaf .leaflet-tile-pane{filter:grayscale(1) invert(1) brightness(.85) contrast(.9) sepia(.35) hue-rotate(175deg) saturate(1.6)}
+.leaflet-control-attribution{background:rgba(13,23,38,.8)!important;color:#9fb1c5!important}
+.leaflet-control-attribution a{color:#86ccf3!important}
+.leaflet-bar a{background:#16263d!important;color:#e6edf5!important;border-color:#2b3e57!important}
+.lf-pin,.lf-work span{box-shadow:0 0 12px rgba(95,180,229,.6)}
+/* 表格與輸入 */
+input,select,textarea{background:#0d1726;color:var(--deep);border-color:var(--deep)}
+.composer input{background:#0d1726;color:var(--deep)}
+.composer input::placeholder{color:#7f93a8}
+th{border-bottom-color:#5fb4e5}
+#wipe>span:nth-child(2){background:#0a1322}
+.brand-mark{box-shadow:0 0 14px rgba(95,180,229,.6)}
+
+/* 星際導航圖 */
+.nav-chart{margin:14px 0 6px;border-radius:18px;overflow:hidden;box-shadow:0 0 0 2px #2b3e57,0 12px 40px rgba(0,0,0,.45)}
+.nav-chart svg{display:block;width:100%;height:auto}
+@media (max-width:700px){.nav-chart{display:none}}
+@media (min-width:701px){.route .route-v{display:none !important}}
+
+/* ===================== 手機版（參考iOS：浮動膠囊導覽列、分組清單） ===================== */
+.bnav{display:none}
+.lvl-link{display:flex;align-items:center;gap:14px;width:100%;margin:12px 0;padding:12px 16px;border-radius:16px;border:1px solid #2b3e57;background:var(--panel2);color:var(--deep);font:inherit;text-align:left;cursor:pointer}
+.lvl-link>span:nth-child(2){flex:1;display:flex;flex-direction:column}
+.lvl-link>span:last-child{font-size:26px;color:var(--muted)}
+@media (max-width:999px){
+  /* 浮動膠囊導覽列 */
+  body.has-dash .bnav{display:flex;position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2000;
+    gap:2px;padding:6px;border-radius:999px;background:rgba(22,38,61,.78);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);
+    border:1px solid rgba(134,204,243,.25);box-shadow:0 10px 30px rgba(0,0,0,.5);width:min(94vw,440px)}
+  .bnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:transparent;color:#9fb1c5;font:600 11px/1.2 var(--font-display);padding:6px 2px;border-radius:999px;cursor:pointer;min-height:52px}
+  .bnav button .icon{width:24px;height:24px;stroke:#9fb1c5}
+  .bnav button img{width:28px;height:28px;object-fit:contain;filter:grayscale(.4) brightness(.9)}
+  .bnav button[aria-current="page"]{background:rgba(95,180,229,.22);color:#fff}
+  .bnav button[aria-current="page"] .icon{stroke:#ffdd00}
+  .bnav button[aria-current="page"] img{filter:none}
+  /* 收齊資料後，舊的切換鈕與浮動頭像改由導覽列取代 */
+  body.has-dash .view-switch,body.has-dash .fab,body.has-dash .dash-tabs{display:none !important}
+  body.has-dash .chat{height:calc(100dvh - 58px - 84px)}
+  .dash{padding-bottom:110px}
+  /* 頁首：大標題 */
+  .sec-head h2{font-size:30px}
+  .sec-head{border-top:0;padding-top:4px}
+  /* 卡片改成iOS分組清單的圓角與留白 */
+  .card,.pol,.idea,.esg-c{border:1px solid #2b3e57 !important;border-radius:18px !important}
+  .pol summary{grid-template-columns:auto 1fr;gap:4px 12px}
+  .pol summary .pol-st{grid-column:2;grid-row:2}
+  .pol summary .pol-name{grid-column:2;grid-row:1}
+  .pol summary .pol-ico{grid-row:1/3}
+  .pol-ico .ico,.idea-ico .ico{width:42px;height:42px;border-radius:12px}
+  .pol-list{display:flex;flex-direction:column;gap:10px}
+  .qchip{border-radius:14px;border-width:1px}
+  .guide{border-radius:18px}
+  /* 直式星際航線 */
+  .route .route-v{display:block;list-style:none;margin:10px 0;padding:18px 16px 8px 16px;border-radius:20px;background:
+    radial-gradient(1px 1px at 20% 30%,#fff8 50%,transparent 51%),radial-gradient(1px 1px at 70% 60%,#fff6 50%,transparent 51%),radial-gradient(1.5px 1.5px at 85% 15%,#fff7 50%,transparent 51%),
+    radial-gradient(600px 300px at 90% 0%,#1f3d66,transparent 70%),#0d1726;background-size:160px 160px,160px 160px,160px 160px,auto,auto;border:1px solid #2b3e57}
+  .route-v li{position:relative;display:flex;gap:14px;padding:0 0 22px 0;margin:0;border:0 !important}
+  .route-v li::before{content:"";position:absolute;left:19px;top:40px;bottom:-2px;width:0;border-left:3px dotted rgba(255,255,255,.35);background:none !important}
+  .route-v li:last-child::before{display:none}
+  .route-v li.ok::before{border-left:4px solid #5fb4e5;box-shadow:0 0 10px #5fb4e5}
+  .route-v .sq{width:40px;height:40px;border-radius:50% !important;flex:none;border:2.5px solid #e6edf5 !important;background:#4cb648 !important;box-shadow:none}
+  .route-v li:nth-child(2) .sq{background:#ffdd00 !important}.route-v li:nth-child(3) .sq{background:#5fb4e5 !important}
+  .route-v li:nth-child(4) .sq{background:#f39200 !important}.route-v li:nth-child(5) .sq{background:#e46b8c !important}.route-v li:nth-child(6) .sq{background:#8fd0f5 !important}
+  .route-v li:not(.ok):not(.here) .sq{opacity:.5}
+  .route-v li.here .sq{box-shadow:0 0 0 6px rgba(255,221,0,.25),0 0 18px rgba(255,221,0,.6) !important}
+  .route-v li b{color:#fff;font-size:17px}
+  .route-v .here-tag{display:inline-block;margin-left:8px;background:#ffdd00;color:#0d1726;font-size:12px;font-weight:800;padding:1px 10px;border-radius:999px}
+}
+/* 領航員選擇 */
+.buddy-pick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.buddy-pick button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 6px;border-radius:16px;border:2px solid #2b3e57;background:#0d1726;color:var(--deep);font:inherit;cursor:pointer;text-align:center}
+.buddy-pick button img{width:84px;height:84px;object-fit:contain}
+.buddy-pick button b{font-size:16px}
+.buddy-pick button span{font-size:12px;color:var(--muted);line-height:1.35}
+.buddy-pick button[aria-pressed="true"]{border-color:#ffdd00;background:#17304f;box-shadow:0 0 16px rgba(255,221,0,.35)}
+.tribute .t1{color:var(--deep)}
