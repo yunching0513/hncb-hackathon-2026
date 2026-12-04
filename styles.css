@@ -715,3 +715,7 @@ th{border-bottom-color:#5fb4e5}
 .buddy-pick button span{font-size:12px;color:var(--muted);line-height:1.35}
 .buddy-pick button[aria-pressed="true"]{border-color:#ffdd00;background:#17304f;box-shadow:0 0 16px rgba(255,221,0,.35)}
 .tribute .t1{color:var(--deep)}
+/* 只有最新一句浮現，舊訊息不重播動畫 */
+.msg.old{animation:none}
+.msg:not(.old){animation:msgRise .6s cubic-bezier(.2,.9,.3,1) both}
+@keyframes msgRise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}

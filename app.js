@@ -650,9 +650,9 @@ const buddyPicker = () => `<div class="buddy-pick" role="group" aria-label="選�
 function renderChat() {
   const box = $("#msgs");
   box.innerHTML = state.chat.map((m, i) => m.who === "bot"
-    ? `<div class="msg bot"><img src="${BUDDIES[buddy][2]}-${i === state.chat.length - 1 || !state.chat.slice(i + 1).some((x) => x.who === "bot") ? state.mood : "idle"}.png" alt="" class="av">
+    ? `<div class="msg bot${i === state.chat.length - 1 ? "" : " old"}"><img src="${BUDDIES[buddy][2]}-${i === state.chat.length - 1 || !state.chat.slice(i + 1).some((x) => x.who === "bot") ? state.mood : "idle"}.png" alt="" class="av">
         <div class="bubble">${m.html}${m.card || ""}</div></div>`
-    : `<div class="msg me"><div class="bubble">${m.html}</div></div>`).join("") + (state.typing ? `<div class="msg bot"><img src="${BUDDIES[buddy][2]}-idle.png" alt="" class="av"><div class="bubble typing"><span></span><span></span><span></span></div></div>` : "");
+    : `<div class="msg me${i === state.chat.length - 1 ? "" : " old"}"><div class="bubble">${m.html}</div></div>`).join("") + (state.typing ? `<div class="msg bot"><img src="${BUDDIES[buddy][2]}-idle.png" alt="" class="av"><div class="bubble typing"><span></span><span></span><span></span></div></div>` : "");
   $("#chatChips").innerHTML = state.typing ? "" : state.chips.map((c, i) => `<button class="qchip" data-chip="${i}">${c.label}</button>`).join("");
   const hn = document.querySelector(".chat-head b"); if (hn) hn.textContent = bname();
   const hi = $("#chatHeadImg"), want = anim(state.mood);
@@ -947,30 +947,41 @@ const INTRO_EG = "你可以一題一題點選，也可以直接打一句話，�
 const PLANETS = [["租得穩星", "房租在安心線內"], ["存得下星", "存滿6個月緊急預備金"], ["燃料星", "每月固定存兩成"], ["頭期款星", "頭期款過半"], ["買得起星", "在安心額度內買房"], ["成家星", "安心成家"]];
 const planetStrip = (cur = -1) => `<ol class="planets" aria-label="居住星系航線">${PLANETS.map(([n, d], i) => `<li class="${i < cur ? "done" : i === cur ? "here" : ""}"><i class="pl pl${i}" aria-hidden="true"></i><b>${n}</b><span>${d}</span></li>`).join("")}</ol>`;
 function introduce() {
+  // 一次只浮現一句短話；讀完才出下一句，也可以點「下一句」
   const lines = [
-    ["嗨，艦長！我是<b>探索家</b>，陪你出發的領航探勘車。接下來這趟，是你的<b>人生太空探險</b>。", "happy", INTRO_CARD()],
-    ["在這個星系，每個人都在找一顆能安心降落的星球。我在補給站看過太多迫降：有人降落在頂樓加蓋的小行星，夏天熱、颱風漏水，還領不到補給；有人照銀行「最多能借」的額度把燃料加到滿，一遇上升息風暴就卡在半路。", "worried"],
-    ["所以我被造成一台探勘車，任務是在你出發前先掃描航線。<b>雷達天線</b>讀內政部實價登錄的行情，<b>警示燈</b>在房租或房貸超過安心線時會亮，<b>減速推進器</b>會在你想借太多時幫你減速。", "idle"],
-    ["這趟探險由你掌舵，我負責導航。你的人生航線上有六顆星球，存款就是燃料，政府補助是沿路的補給站，銀行是可以並肩的補給艦：", "happy", planetStrip()],
-    ["告訴我你的起飛條件，我就幫你畫出航線：租多少才安心、每月加多少燃料、什麼時候能登陸買房，還有北北基桃61區的登陸點和社宅基地。", "happy"],
-    ["先選一位陪你出航的領航員吧（之後隨時可以換）。這趟太空探險的靈感，來自華南銀行的品牌吉祥物小n：我們想替小n的世界，多準備幾位陪年輕人找家的夥伴。", "happy", buddyPicker()],
+    [`嗨，艦長！我是<b>${bname()}</b>。`, "happy", INTRO_CARD()],
+    ["接下來這趟，是你的<b>人生太空探險</b>。", "happy"],
+    ["每個人都在找一顆能安心降落的星球。", "idle"],
+    ["但我看過太多迫降：有人住進頂樓加蓋，有人借到滿，一升息就卡在半路。", "worried"],
+    ["所以出發前，我先幫你掃描航線。", "idle"],
+    ["航線上有六顆星球。存款是燃料，政府補助是補給站，銀行是補給艦。", "happy", planetStrip()],
+    ["這趟探險的靈感，來自華南銀行的吉祥物小n。先選一位陪你出航的夥伴吧！", "happy", buddyPicker()],
     [INTRO_EG, "idle"],
   ];
   const chips = [chip("用帳戶資料帶入（模擬）", "link"), chip("一題一題來", "start"), chip("看示範人物", "demo")];
   if (reduceMotion()) { lines.forEach(([h, m, c]) => bot(h, { mood: m, card: c })); state.chips = chips; return; }
   state.introTimer?.forEach(clearTimeout); state.introTimer = [];
-  let t = 200;
-  lines.forEach(([h, m, c], i) => {
-    state.introTimer.push(setTimeout(() => { state.typing = true; render(); }, t));
-    t += i === 0 ? 500 : Math.min(1600, 400 + h.length * 9);
-    state.introTimer.push(setTimeout(() => { state.typing = false; bot(h, { mood: m, card: c }); if (i === lines.length - 1) state.chips = chips; else state.chips = [chip("跳過介紹", "skipIntro")]; render(); }, t));
-    t += 350;
-  });
+  let i = 0;
+  const later = (fn, ms) => state.introTimer.push(setTimeout(fn, ms));
+  const show = () => {
+    const [h, m, c] = lines[i], last = i === lines.length - 1;
+    state.typing = false; bot(h, { mood: m, card: c });
+    state.chips = last ? chips : [chip("下一句", "introNext"), chip("跳過介紹", "skipIntro")];
+    render(); i += 1;
+    if (!last) later(next, 1500 + h.replace(/<[^>]+>/g, "").length * 70 + (c ? 1800 : 0));
+  };
+  const next = () => {
+    state.introTimer.forEach(clearTimeout); state.introTimer = [];
+    if (i >= lines.length) return;
+    state.typing = true; render(); later(show, 650);
+  };
+  state.introNext = next;
+  later(next, 300);
 }
 function skipIntro() {
   state.introTimer?.forEach(clearTimeout); state.introTimer = [];
   state.chat = []; state.typing = false;
-  bot("嗨，艦長！我是<b>探索家</b>，陪你進行人生太空探險的領航探勘車。你的航線有六顆星球，存款是燃料，政府補助是補給站。", { mood: "happy", card: INTRO_CARD() + planetStrip() + buddyPicker() });
+  bot(`嗨，艦長！我是<b>${bname()}</b>，陪你進行人生太空探險。航線上有六顆星球，存款是燃料，政府補助是補給站。`, { mood: "happy", card: INTRO_CARD() + planetStrip() + buddyPicker() });
   bot(INTRO_EG, { chips: [chip("用帳戶資料帶入（模擬）", "link"), chip("一題一題來", "start"), chip("看示範人物", "demo")] });
 }
 
@@ -1001,7 +1012,7 @@ document.addEventListener("click", (e) => {
   const t = e.target.closest("button");
   if (!t) return;
   const ds = t.dataset;
-  if (ds.chip != null) { const c = state.chips[+ds.chip]; state.chips = []; if (c.act === "skipIntro") { skipIntro(); render(); return; } handleChip(c); return; }
+  if (ds.chip != null) { const c = state.chips[+ds.chip]; state.chips = []; if (c.act === "skipIntro") { skipIntro(); render(); return; } if (c.act === "introNext") { state.introNext && state.introNext(); return; } handleChip(c); return; }
   if (ds.view) { state.view = ds.view; render(); window.scrollTo(0, 0); if (ds.view === "dash") { enter($("#dash")); if (state.tab === "map") { fitKey = ""; setTimeout(() => { renderDash(); LM && LM.invalidateSize(); }, 80); } } else enter($("#chat")); return; }
   if (ds.buddy) {
     buddy = ds.buddy; try { localStorage.setItem("hn-buddy", buddy); } catch (e) { /* 略 */ }
