@@ -62,7 +62,7 @@ export function principalFor(payment, rate, years) {
 
 export function assess(p, loanYears) {
   const years = loanYears || P.default_loan_years;
-  const living = p.livingCost ?? P.living_cost_monthly_default;
+  const living = p.livingCost ?? Math.round(P.living_cost_monthly_default * (1 + 0.35 * Math.max(0, (p.householdSize || 1) - 1)));
   const income = hhIncome(p);
   const ratio = P.safe_housing_cost_ratio;
   const affordableRent = round(Math.max(0, income * ratio - p.monthlyDebt), -2);

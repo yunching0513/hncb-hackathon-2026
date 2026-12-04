@@ -55,7 +55,8 @@ function routeSVG(p, g, card) {
   const amt = card.rent.figures && card.rent.figures.amount;
   const vals = [`房租上限 ${fmt(a.affordableRent)}元`, card.rent.status === E.NO ? "不需要租補" : amt ? `租補 每月${fmt(amt)}元` : "可申請租補",
     `預備金 ${Math.min(100, Math.round(g.cover * 100))}%`, `每月加油 ${fmt(a.monthlySaving)}元`, `頭期款 ${Math.min(100, Math.round(g.dp * 100))}%`, `安心房價 ${wan(a.safePrice)}`];
-  const cur = done.findIndex((d) => !d), here = cur === -1 ? names.length - 1 : cur;
+  const lastDone = done.lastIndexOf(true), here = Math.min(names.length - 1, done.every(Boolean) ? names.length - 1 : lastDone + (done[lastDone + 1] === false && lastDone < names.length - 1 ? 1 : 0));
+  const cur = here;
   const W = 1000, H = 440, P = [[96, 352], [262, 246], [430, 322], [596, 196], [762, 270], [912, 120]];
   const col = ["#4cb648", "#ffdd00", "#5fb4e5", "#f39200", "#e46b8c", "#8fd0f5"];
   let seed = 7; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
@@ -73,19 +74,19 @@ function routeSVG(p, g, card) {
   s += `<g transform="translate(26 26)"><rect width="300" height="${years != null ? 96 : 72}" rx="12" fill="#0a1322" fill-opacity=".75" stroke="#2b3e57"/>
     <text x="16" y="28" fill="#86ccf3" font-size="13" font-weight="700" letter-spacing="2">居住星系導航圖</text>
     <text x="16" y="54" fill="#fff" font-size="18" font-weight="700">目前航段：${names[here]}${here < names.length - 1 ? ` → ${names[here + 1]}` : ""}</text>
-    ${years != null ? `<text x="16" y="80" fill="#ffdd00" font-size="15" font-weight="700">預計${years}年抵達頭期款星</text>` : ""}</g>`;
+    ${years != null ? `<text x="16" y="80" fill="#ffdd00" font-size="15" font-weight="700">${years > 0 ? `預計${years}年抵達頭期款星` : "頭期款已經備妥"}</text>` : ""}</g>`;
   // 航線
   s += `<path d="${curve(P)}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="3" stroke-dasharray="2 10" stroke-linecap="round"/>`;
   if (here > 0) s += `<path d="${curve(P.slice(0, here + 1))}" fill="none" stroke="#5fb4e5" stroke-width="5" stroke-linecap="round" filter="url(#ncglow)"/>`;
   names.forEach((n, i) => {
-    const [x, y] = P[i], ok = done[i] && i !== here, isHere = i === here, r = isHere ? 30 : 22;
+    const [x, y] = P[i], ok = done[i] && i !== here, isHere = i === here, r = isHere ? 30 : 22, skipped = !done[i] && i < here;
     if (isHere) s += `<circle cx="${x}" cy="${y}" r="${r + 14}" fill="${col[i]}" opacity=".18"><animate attributeName="r" values="${r + 8};${r + 18};${r + 8}" dur="2.4s" repeatCount="indefinite"/></circle>`;
     s += `<circle cx="${x}" cy="${y}" r="${r}" fill="${col[i]}" stroke="#e6edf5" stroke-width="${isHere ? 4 : 2.5}" opacity="${ok || isHere ? 1 : .55}"/>`;
     if (i === 2 || i === 5) s += `<ellipse cx="${x}" cy="${y}" rx="${r + 12}" ry="${r * .32}" fill="none" stroke="#e6edf5" stroke-width="2.5" transform="rotate(-18 ${x} ${y})" opacity="${ok || isHere ? 1 : .55}"/>`;
     if (ok) s += `<path d="M${x - 9} ${y} l6 7 l12 -14" fill="none" stroke="#0d1726" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`;
     const below = y < 230 || isHere, ly = below ? y + r + 30 : y - r - 40;
     s += `<text x="${x}" y="${ly}" fill="#fff" font-size="${isHere ? 20 : 17}" font-weight="700" text-anchor="middle">${n}</text>`;
-    s += `<text x="${x}" y="${ly + 22}" fill="${isHere ? "#ffdd00" : "#9fb1c5"}" font-size="14" font-weight="${isHere ? 700 : 500}" text-anchor="middle">${vals[i]}</text>`;
+    s += `<text x="${x}" y="${ly + 22}" fill="${isHere ? "#ffdd00" : skipped ? "#f39200" : "#9fb1c5"}" font-size="14" font-weight="${isHere || skipped ? 700 : 500}" text-anchor="middle">${skipped ? "還沒完成：" + subs[i] : vals[i]}</text>`;
   });
   // 探索家
   const [hx, hy] = P[here];
@@ -190,9 +191,9 @@ function renderGame(p, g) {
       ${q.id === "auto" ? `<button class="btn ghost" data-act="auto" style="margin-left:8px;padding:4px 12px">我設定好了</button>` : ""}</div></div>`).join("") || `<p>目前沒有待辦任務，維持下去就好。</p>`}</div>
     <div class="rule">徽章</div>
     <div class="badges">${g.badges.map((b) => `<div class="badge ${b.got ? "on" : ""}">${ic(BADGE_ICON[b.name])}<b>${b.name}</b><div>${b.desc}</div></div>`).join("")}</div>
-    <div class="rule">${ic("ticket")}人生事件卡 <span class="cat c-event">警示・事件</span></div>
+    <div class="rule">${ic("ticket")}太空天氣（人生事件） <span class="cat c-event">警示・事件</span></div>
     <p>抽一張卡，看看突發狀況發生時，你的分數撐不撐得住。</p>
-    <button class="btn" data-act="draw">抽一張人生事件卡</button>${event}`;
+    <button class="btn" data-act="draw">來一場太空天氣</button>${event}`;
 }
 
 // ---------- 4. 物件推薦 ----------
@@ -523,7 +524,7 @@ function renderPolicies(p, card) {
   const list = P.ranked(p, card);
   const total = list.filter((x) => x.status !== E.NO).reduce((t, x) => t + (x.value || 0), 0);
   $("#policies").innerHTML = `${head("補給站：你可以用的政策", "doc", ["info"])}
-    <p class="lede" style="font-size:18px">依你的條件比對${list.length}項中央與雙北住房政策。${total ? `能直接換算成錢的部分，一年約<b>${fmt(total)}元</b>。` : ""}</p>
+    <p class="lede" style="font-size:18px">依你的條件比對${list.length}項中央與地方住房政策。${total ? `能直接換算成錢的部分，一年約<b>${fmt(total)}元</b>。` : ""}</p>
     <div class="pol-list">${list.map((x) => `<details class="card pol" ${x.status === E.OK ? "open" : ""}>
       <summary><span class="pol-ico">${ICON[POLICY_ICON[x.id]] || ICON.coins}</span><span class="pol-st">${statusTag(x.status)}</span><span class="pol-name"><b>${x.short}</b><span class="muted">${x.agency}｜${x.stage}</span></span><span class="pol-head">${x.headline}</span></summary>
       <p>${x.summary}</p>
@@ -693,7 +694,10 @@ function parse(raw) {
   if (/新婚|剛結婚/.test(t)) f.household = { marital: "newlywed", householdSize: 2, minorChildren: 0 };
   else if (/(已婚|結婚|老婆|老公|太太|先生|伴侶|另一半|跟男友|跟女友|同居)/.test(t)) f.household = { marital: "married", householdSize: 2, minorChildren: 0 };
   else if (/(單身|一個人|自己住)/.test(t)) f.household = { marital: "single", householdSize: 1, minorChildren: 0 };
-  if ((m = t.match(/(\d|[一兩二三四])\s*個?(小孩|孩子|小朋友|寶寶)/))) { const k = +m[1] || ZH[m[1]]; f.household = { ...(f.household || { marital: "married" }), minorChildren: k, householdSize: 2 + k }; }
+  const solo = /單親/.test(t);
+  if ((m = t.match(/(\d|[一兩二三四])\s*個?[\u4e00-\u9fff]{0,3}(小孩|孩子|小朋友|寶寶|兒子|女兒)/))) { const k = +m[1] || ZH[m[1]]; f.household = { ...(f.household || { marital: solo ? "single" : "married" }), minorChildren: k, householdSize: (solo ? 1 : 2) + k }; }
+  else if (solo || /跟小孩住|帶小孩/.test(t)) f.household = { marital: "single", minorChildren: 1, householdSize: 2 };
+  if (solo && f.household) { f.household.marital = "single"; f.household.householdSize = 1 + (f.household.minorChildren || 1); f.household.minorChildren = f.household.minorChildren || 1; }
   if (/(住家裡|跟爸媽住|住爸媽家|住老家)/.test(t)) f.housing = { currentRent: 0, ownsHouse: false };
   else if (/(有房子|自己的房子|有自有|買了房)/.test(t) && !/沒有/.test(t)) f.housing = { currentRent: 0, ownsHouse: true };
   else if (f.rent) f.housing = { currentRent: f.rent, ownsHouse: false };
@@ -719,7 +723,7 @@ function applyFacts(p, f) {
   return done;
 }
 const echo = (p, keys) => keys.map((k) => ({
-  age: `${p.age}歲`, household: p.minorChildren ? `家裡有${p.minorChildren}個孩子` : p.marital === "newlywed" ? "新婚" : p.householdSize > 1 ? "跟伴侶住" : "單身",
+  age: `${p.age}歲`, household: p.minorChildren ? `${p.marital === "single" ? "單親，" : ""}家裡有${p.minorChildren}個孩子` : p.marital === "newlywed" ? "新婚" : p.householdSize > 1 ? "跟伴侶住" : "單身",
   income: `月收入${fmt(p.householdIncome || p.monthlyIncome)}元`, savings: `存款${wan(p.savings)}`, debt: p.monthlyDebt ? `每月還款${fmt(p.monthlyDebt)}元` : "沒有貸款",
   work: `在${p.workDistrict}上班`, commute: `通勤${p.maxCommute}分鐘內`, housing: p.ownsHouse ? "已經有房子" : p.currentRent ? `現在月租${fmt(p.currentRent)}元` : "住家裡",
   goal: p.goal === "buy" ? "想買房" : p.goal === "rent" ? "先租得穩" : "還不確定",
@@ -775,7 +779,7 @@ function deltaText(a, b) {
   const out = [];
   if (a.rent !== b.rent) out.push(`安心租金上限 ${fmt(a.rent)} → <b>${fmt(b.rent)}元</b>`);
   if (a.save !== b.save) out.push(`每月可存 ${fmt(a.save)} → <b>${fmt(b.save)}元</b>`);
-  if (a.years !== b.years) out.push(`存到頭期款 ${a.years ?? "-"} → <b>${b.years ?? "-"}年</b>`);
+  if (a.years !== b.years) out.push(`存到頭期款 ${a.years != null ? a.years + "年" : "存不到"} → <b>${b.years != null ? b.years + "年" : "目前存不到"}</b>`);
   if (a.loan !== b.loan) out.push(`安心房貸額度 ${wan(a.loan)} → <b>${wan(b.loan)}</b>`);
   if (a.sub !== b.sub) out.push(`租金補貼 ${fmt(a.sub)} → <b>${fmt(b.sub)}元/月</b>`);
   return out.length ? `<ul class="delta">${out.map((x) => `<li>${x}</li>`).join("")}</ul>` : "主要數字沒有變。";
@@ -798,7 +802,7 @@ function answer(text) {
       else { q.monthlyIncome = Math.max(0, p.monthlyIncome + v); if (p.householdIncome) q.householdIncome = Math.max(0, p.householdIncome + v); }
       rest = t.replace(inc[0], "");
     }
-    applyFacts(q, parse(rest));
+    if (!inc) applyFacts(q, parse(rest));
     const mv = /搬|住到|換到|住在/.test(t) && findDistrict(t);
     if (mv) {
       const D = E.ctx.district(mv), cm = E.ctx.commute(mv, p.workDistrict), ping = Math.floor(s.rent / D.rent_per_ping);
@@ -819,19 +823,49 @@ function answer(text) {
     showDash("policies"); setTimeout(() => document.getElementById("bankSec")?.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" }), 450);
     return;
   }
+  const isQ = /[?？]|嗎|呢$|怎|多久|幾年|什麼|哪|優惠|來源|可以.*嗎|一坪|每坪|該不該|要不要/.test(t);
+  if (/(租得起|付得起|負擔得起|夠不夠)/.test(t)) {
+    const rent = p.currentRent || 0, sub = s.sub || 0, ok = rent <= s.rent;
+    bot(rent ? `你現在月租${fmt(rent)}元，安心上限是<b>${fmt(s.rent)}元</b>（收入的${Math.round(DATA.params.safe_housing_cost_ratio * 100)}%）：<b>${ok ? "租得起，在安心線內" : `超過${fmt(rent - s.rent)}元`}</b>。${sub ? `如果領到租金補貼每月${fmt(sub)}元，實付約${fmt(rent - sub)}元${rent - sub <= s.rent ? "，就回到安心線內了" : ""}。` : ""}` : `你的安心租金上限是每月<b>${fmt(s.rent)}元</b>，在這個數字以內都算租得起。`, { mood: ok ? "happy" : "worried", chips: nextChips() });
+    showDash("route"); return;
+  }
+  if (/(漲租|漲房租|房東.*(漲|趕|不租|不讓))/.test(t)) {
+    bot(`遇到房東漲租或不續約，可以這樣做：<br>・<b>看租約</b>：租期內房東不能單方面漲租；到期續約才談新租金<br>・<b>比行情</b>：${p.workDistrict}實價登錄每坪月租約${fmt((E.ctx.district(p.workDistrict) || {}).rent_per_ping || 0)}元，漲幅超過行情可以拿來談<br>・<b>改走包租代管或社宅</b>：租金低於市價、租約較穩，房東也有稅賦優惠，比較願意配合報稅與申請補貼<br>・<b>申訴與調解</b>：各縣市政府有租賃糾紛調解與免費法律諮詢，也可以打1950消費者服務專線<br>安心租金上限是${fmt(s.rent)}元，漲過這條線就值得認真看其他選項。<div class="muted">這是一般資訊，個案請洽地方政府地政局或法律扶助。</div>`, { mood: "worried", chips: nextChips() });
+    return;
+  }
+  if (/(該不該買|要不要買|適合買|買還是租|租還是買)/.test(t)) {
+    const pl = c.plan;
+    bot(`我的建議是「<b>${s.verdict}</b>」。安心房價約${wan(c.a.safePrice)}（安心房貸${wan(c.a.safeLoan)}）${pl.years ? `，照現在的速度約${yr(pl.years)}年存到頭期款` : "，頭期款已經夠了"}。銀行最多可能借到${wan(c.a.bankMaxLoan)}，但超過安心額度的部分，遇到升息就會吃緊。`, { mood: "idle", chips: nextChips() });
+    showDash("route"); return;
+  }
+  if (/(資料|數字|數據).*(來源|哪裡|怎麼算|可信)|來源是/.test(t)) {
+    bot(`數字都有出處：<br>・行情：內政部實價登錄，${DATA.marketMeta.period}的行政區平均<br>・補助：115年度租金補貼標準、青安等9項政策，每一項在「補給站」都附來源連結<br>・社宅：各市政府與國家住都中心的公開清單<br>・試算：安心線是居住支出不超過收入的${Math.round(DATA.params.safe_housing_cost_ratio * 100)}%，房貸另外用利率加1%做壓力測試<div class="muted">待租物件與帳戶資料是模擬的。</div>`, { mood: "idle", chips: nextChips() });
+    return;
+  }
+  if (/(一坪|每坪|行情|房價)/.test(t) && isQ) {
+    const d = findDistrict(t) || p.workDistrict, D = E.ctx.district(d);
+    if (D) { bot(`${d}的實價登錄行情（近12個月平均）：每坪房價約<b>${D.price_per_ping_wan}萬</b>、每坪月租約<b>${fmt(D.rent_per_ping)}元</b>${D.estimated ? "（推估）" : ""}。以你的安心房價${wan(c.a.safePrice)}，大約買得到<b>${Math.floor(c.a.safePrice / (D.price_per_ping_wan * 10000))}坪</b>。`, { mood: "idle", chips: nextChips() }); return; }
+  }
+  if (/(新婚|結婚|生小孩|小孩|育兒|懷孕)/.test(t) && isQ) {
+    const M = DATA.rent.multipliers, caps = DATA.youth && DATA.youth.loan_caps;
+    bot(`結婚、生小孩之後，補給會變多：<br>・<b>租金補貼</b>：新婚加碼到${M.newlywed}倍，有1個小孩${M.child[0]}倍、2個${M.child[1]}倍、3個${M.child[2]}倍；所得門檻也放寬<br>${caps ? `・<b>青安貸款</b>額度：一般${wan(caps.base)}，新婚${wan(caps.newlywed_within_2y)}，有未成年子女${wan(caps.with_minor_child)}<br>` : ""}・生活費會增加，我會把每多一位家人的開銷算進去<br>想看數字的變化，可以到「等級」分頁抽一張人生事件，或直接跟我說「我結婚了」「我有1個小孩」。`, { mood: "happy", chips: nextChips() });
+    return;
+  }
   // 直接更新條件：「我加薪了，月薪6萬」
-  const f = parse(t), keys = Object.keys(f).filter((k) => k !== "rent" || !f.housing);
+  const f = parse(t), keys = isQ && !/(放寬|改成|改為|變成|調到)/.test(t) ? [] : Object.keys(f).filter((k) => k !== "rent" || !f.housing);
   if (keys.length) {
     const before = s, ks = applyFacts(p, f);
     ks.forEach((k) => state.filled.add(k));
     const after = snap(p);
-    bot(`收到，已經更新：${echo(p, ks)}。${deltaText(before, after)}`, { mood: after.save >= before.save ? "happy" : "worried", chips: nextChips() });
+    const dt = deltaText(before, after);
+    bot(`收到，已經更新：${echo(p, ks)}。${dt === "主要數字沒有變。" ? (ks.includes("commute") ? `星圖會改用通勤${p.maxCommute}分鐘的範圍重新找。` : "安心租金和存款速度不受影響。") : dt}`, { mood: after.save >= before.save ? "happy" : "worried", chips: nextChips() });
     return;
   }
   if (/不用|先不要|算了/.test(t)) { state.whatIf = null; bot("好，維持原本的資料。還想看什麼？", { chips: nextChips() }); return; }
   if (/(找房|物件|推薦|房子|租哪|住哪)/.test(t)) {
-    const recs = E.recommend(p, "rent", 3, c.a); state.mapKind = "rent"; state.sel = null;
-    bot(recs.length ? `我在「星圖」分頁幫你標出通勤${p.maxCommute}分鐘內、付得起的物件。前三名：${recs.map((r, i) => `<br>${i + 1}. ${r.listing.title.replace("【模擬】", "")}，${fmt(r.listing.rent)}元，到${p.workDistrict}約${r.commute}分鐘`).join("")}` : "通勤範圍內暫時沒有付得起的物件，可以放寬通勤時間或預算再試試。", { mood: recs.length ? "happy" : "brake", chips: nextChips() });
+    const kd = p.goal === "buy" || /買/.test(t) ? "sale" : "rent";
+    const recs = E.recommend(p, kd, 3, c.a); state.mapKind = kd; state.sel = null;
+    bot(recs.length ? `我在「星圖」分頁幫你標出通勤${p.maxCommute}分鐘內、付得起的物件。前三名：${recs.map((r, i) => `<br>${i + 1}. ${r.listing.title.replace("【模擬】", "")}，${kd === "sale" ? wan(r.listing.price) : `${fmt(r.listing.rent)}元`}，到${p.workDistrict}約${r.commute}分鐘`).join("")}` : "通勤範圍內暫時沒有付得起的物件，可以放寬通勤時間或預算再試試。", { mood: recs.length ? "happy" : "brake", chips: nextChips() });
     showDash("map"); return;
   }
   if (/(補助|補貼|社宅|社會住宅|青安|政策|抵稅|扣除額|包租|代管|利息)/.test(t)) {
@@ -882,7 +916,8 @@ function socialInChat(t, p) {
 }
 function checkInChat(t, p, c) {
   const x = E.parseListing(t), L = { kind: x.kind || "rent", district: x.district || p.workDistrict, ping: x.ping || 20, age: x.age ?? 20, rent: x.rent || 0, price: x.price || 0, households: x.households || 20, community_fund: 0, rooftop_addition: x.rooftop_addition, elevator: x.elevator, has_committee: x.has_committee };
-  const r = E.checkListing(p, L, c.a);
+  L.city = E.ctx.cityOf(L.district);
+  const r = E.checkListing(L, p, c.a);
   state.checkText = t; state.sample = null; state.tool = "check";
   bot(`我看了一下這間：<b>${r.affordable ? "在安心線內" : "超過安心線"}</b>，居住支出約占收入${pct(r.costRatio || 0)}${r.fairness ? `，價格${r.fairness}` : ""}。${r.reasons ? `<ul>${r.reasons.slice(0, 4).map((z) => `<li>${z}</li>`).join("")}</ul>` : ""}${(r.flags || []).map((z) => `<div class="flag-inline">${z}</div>`).join("")}`, { mood: !r.affordable || (r.flags || []).length ? "brake" : "happy", chips: nextChips() });
   showDash("tools");
@@ -902,10 +937,18 @@ function handleText(text) {
   reply(() => {
     if (state.done) return answer(text);
     if (/示範|demo/i.test(text)) return demoPick();
-    const f = parse(text), ks = applyFacts(state.profile, f);
+    if (/(如果|假如|要是|假設)/.test(text)) { bot("先讓我把基本資料問完，航線畫好之後就可以問「如果…」了。", { mood: "idle" }); askNext(); return; }
+    const bare = state.pending === "age" && text.match(/(\d{2})/);
+    let f = bare && !/歲/.test(text) ? { ...parse(text.replace(bare[1], bare[1] + "歲")) } : parse(text);
+    // 只回數字或換個說法（年金3萬、150萬）時，依目前這一題來理解
+    if (!Object.keys(f).length && /\d|[一二兩三四五六七八九十]/.test(text)) {
+      const pre = { income: "月收入", savings: "存款", debt: "每月還款", commute: "通勤", housing: "月租" }[state.pending];
+      if (pre) f = parse(pre + text.replace(/年金|退休金|薪水|大概|左右|而已|啦|吧/g, "") + (state.pending === "commute" && !/分/.test(text) ? "分鐘" : ""));
+    }
+    const ks = applyFacts(state.profile, f);
     ks.forEach((k) => state.filled.add(k));
     if (ks.length) bot(`好，我記下了：${echo(state.profile, ks)}。`, { mood: "happy" });
-    else if (state.pending === "work" && ALL_D.some((d) => text.includes(d.replace("區", "")))) bot(`原型目前先支援${HUBS.join("、")}這5個就業中心，選最接近的一個就好。`, { mood: "worried" });
+    else if (state.pending === "work" && ALL_D.some((d) => text.includes(d.replace("區", "")))) bot(`原型目前先支援${HUBS.join("、")}這幾個就業中心，選最接近的一個就好。`, { mood: "worried" });
     else if (state.pending) bot(`我沒聽懂，可以點下面的選項，或換個說法，例如「${{ age: "28歲", household: "我新婚", income: "月薪5萬", savings: "存了40萬", debt: "沒有貸款", work: "在板橋上班", commute: "通勤40分鐘", housing: "月租1萬5", goal: "想買房" }[state.pending]}」。`, { mood: "worried", chips: state.chips });
     if (ks.length || !state.pending) askNext();
   });

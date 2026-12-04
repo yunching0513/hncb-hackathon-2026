@@ -722,3 +722,12 @@ th{border-bottom-color:#5fb4e5}
 .verdict-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .verdict-buddy{width:120px;height:120px;object-fit:contain;flex:none;filter:drop-shadow(0 0 14px rgba(95,180,229,.5))}
 @media (max-width:640px){.verdict-buddy{width:96px;height:96px}}
+/* 測試回報修正 */
+.bubble .flag-inline{background:#3a2610;color:#ffe2b3}
+.sll-out b{color:#ffdd00 !important}
+.tribute{display:block}
+.tribute p{margin:6px 0 14px;max-width:60em}
+@media (min-width:701px){.route{display:none}}
+@media (min-width:1000px){.chat-chips,#chatChips{max-height:150px;overflow-y:auto}}
+.illo{background:radial-gradient(circle at 30% 25%,#dcecf7,#b9d6ea)}
+.status,.cat{white-space:nowrap}
