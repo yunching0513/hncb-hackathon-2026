@@ -731,3 +731,34 @@ th{border-bottom-color:#5fb4e5}
 @media (min-width:1000px){.chat-chips,#chatChips{max-height:150px;overflow-y:auto}}
 .illo{background:radial-gradient(circle at 30% 25%,#dcecf7,#b9d6ea)}
 .status,.cat{white-space:nowrap}
+.brand-t{display:flex;flex-direction:column;line-height:1.2}
+.brand-t small{font-size:12px;font-weight:700;color:#ffdd00;letter-spacing:.04em}
+.opt{display:flex;flex-direction:column;gap:6px}
+.opt-h{display:flex;align-items:center;gap:12px}
+.opt-h h3{margin:0;font-size:19px}
+.opt ul{margin:4px 0 8px;padding-left:20px}
+.opt .btn{align-self:flex-start;margin-top:auto}
+/* 和華南一起成長：徽章牆 */
+.grow{border-radius:20px;padding:18px;margin:0 0 18px;background:linear-gradient(135deg,#17304f,#14233a);box-shadow:var(--glow)}
+.grow-h{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.grow-k{font-size:13px;font-weight:700;color:#ffdd00;letter-spacing:.06em}
+.grow-h b{font-size:22px}
+.grow-bar{flex:1;min-width:160px;height:14px;border-radius:999px;background:#0d1726;overflow:hidden}
+.grow-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#5fb4e5,#ffdd00);transition:width .8s}
+.badges{list-style:none;margin:16px 0 10px;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.badges li{display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;padding:10px 6px;border-radius:16px;border:1px dashed #3a5070;opacity:.5}
+.badges li.on{opacity:1;border:1px solid #ffdd00;background:#0d1726;box-shadow:0 0 14px rgba(255,221,0,.25)}
+.badges .bd .ico{width:52px;height:52px;border-radius:50%}
+.badges li:not(.on) .bd .ico{filter:grayscale(1)}
+.badges li b{font-size:15px}
+.badges li span{font-size:12px;color:var(--muted)}
+.badges li em{font-style:normal;font-size:11px;color:#86ccf3}
+.grow-next{font-size:15px}
+/* 慶祝 */
+.celebrate{position:fixed;inset:0;z-index:5000;pointer-events:none;display:grid;place-items:center}
+.cel-card{display:flex;flex-direction:column;align-items:center;gap:2px;padding:14px 26px 16px;border-radius:22px;background:rgba(13,23,38,.92);border:2px solid #ffdd00;box-shadow:0 0 40px rgba(255,221,0,.45);animation:celIn 2.1s both;color:#fff}
+.cel-card b{font-size:26px;color:#ffdd00}
+.cel-card span{font-size:15px}
+.celebrate>i{position:absolute;left:50%;top:50%;width:10px;height:10px;border-radius:2px;background:var(--c);animation:burst 1.3s ease-out both}
+@keyframes burst{from{transform:rotate(var(--a)) translateX(0) scale(1);opacity:1}to{transform:rotate(var(--a)) translateX(var(--d)) scale(.3);opacity:0}}
+@keyframes celIn{0%{transform:scale(.6);opacity:0}12%{transform:scale(1.06);opacity:1}20%,80%{transform:scale(1);opacity:1}100%{transform:scale(.96);opacity:0}}

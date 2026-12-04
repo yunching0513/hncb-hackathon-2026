@@ -282,7 +282,7 @@ export function pathCard(p) {
   if (youth.figures.maxYears) { years = youth.figures.maxYears; a = assess(p, years); }
   const cheapest = area.length ? area.reduce((m, x) => (x.price2 < m.price2 ? x : m)) : null;
   const plan = downPaymentPlan(a, cheapest ? cheapest.price2 : a.safePrice);
-  const verdict = p.goal === "rent" ? "穩定租屋" : a.safePrice >= plan.targetPrice && plan.months === 0 ? "可評估購屋" : "先租屋、存頭期款";
+  const verdict = p.ownsHouse ? "修好自己的家，或當善良房東" : p.age >= 65 ? "安心租屋、在地安老" : p.goal === "rent" ? "穩定租屋" : a.safePrice >= plan.targetPrice && plan.months === 0 ? "可評估購屋" : "先租屋、存頭期款";
   let ys = null;
   if (youth.status !== NO && a.safeLoan > 0) ys = youthSchedule(Math.min(a.safeLoan, youth.figures.loanCap), years, youth.figures.rate, youth.figures.years);
   return { a, city, area, cheapest, rent, youth, ys, plan, verdict, gap: a.safeLoan ? a.bankMaxLoan / a.safeLoan - 1 : 0,

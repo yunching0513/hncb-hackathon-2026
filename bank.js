@@ -89,6 +89,11 @@ export function sllCalc(amountYi, kpis) {
 
 // 和這位使用者有關的提案（附一句個人化說明）
 export function forUser(p, a) {
+  if (p.ownsHouse) return [
+    ["selfRenewal", "你有自己的房子：外牆、結構、電梯可以走整建維護融資，不用等建商。"],
+    ["landlordKit", "空房交給包租代管當公益出租人，修繕週轉金和租金信託讓出租更安心。"],
+    ["trustRenewal", "擔心都更期間的住處和產權，可以用安養信託加都更一條龍。"],
+  ];
   const out = [];
   const renting = p.goal !== "buy" || p.currentRent;
   if (renting) out.push(["landlordKit", "你在租屋：房東若願意交給包租代管，你更容易拿到合法租約與租金補貼。"]);

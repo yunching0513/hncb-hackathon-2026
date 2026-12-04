@@ -132,7 +132,8 @@ export function socialCheck(p, city) {
   if (perMonth(p) > S.perMonth) { st = NO; rs.push(`每人每月所得${fmt(perMonth(p))}元，超過${fmt(S.perMonth)}元${S.unverified ? "（粗估門檻）" : ""}`); }
   else rs.push(`每人每月所得${fmt(perMonth(p))}元，在${fmt(S.perMonth)}元以內${S.unverified ? "（粗估門檻）" : ""}`);
   const wc = cityOf(p);
-  rs.push(wc === city ? `你在${p.workDistrict}工作，符合在${city}就業` : `你在${wc}工作，需在${city}設籍或就學、就業`);
+  rs.push(p.retired ? (wc === city ? `你住在${p.workDistrict}，設籍${city}即符合` : `你住在${wc}，需設籍${city}`) : wc === city ? `你在${p.workDistrict}工作，符合在${city}就業` : `你在${wc}工作，需在${city}設籍或就學、就業`);
+  if (p.age >= 65) rs.push("65歲以上屬住宅法的優先照顧對象，社宅有保留戶");
   if (wc !== city && st !== NO) st = MAYBE;
   if (st !== NO) rs.push("財產（不動產、動產）也要在標準內，符合後抽籤");
   return { status: st, reasons: rs };

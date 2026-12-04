@@ -117,6 +117,13 @@ function renderRoute(p, card, g) {
       <div class="split-legend">${parts.map(([k, v, c, i]) => `<div><i style="background:${c}"></i><span>${k}</span><b>${fmt(v)}元</b></div>`).join("")}</div>
       ${over ? flag(`你現在月租${fmt(p.currentRent)}元，比安心上限多${fmt(p.currentRent - a.affordableRent)}元。`) : ""}</div>`;
   const nav = routeSVG(p, g, card);
+  const special = p.ownsHouse ? ownerRoute(p, card) : p.age >= 65 ? seniorRoute(p, card) : "";
+  if (special) {
+    $("#route").innerHTML = `${head("你的人生航線", "route", ["id"])}
+      <div class="verdict-row"><div><div class="muted">${p.name}的建議</div><div class="verdict">${card.verdict}</div></div><img class="verdict-buddy" src="${anim("happy")}" alt="${bname()}" width="120" height="120"></div>
+      ${special}${split}`;
+    return;
+  }
   $("#route").innerHTML = `${head("你的人生航線", "route", ["id"])}
     <div class="verdict-row"><div><div class="muted">${p.name}的建議</div><div class="verdict">${card.verdict}</div></div><img class="verdict-buddy" src="${anim(over ? "worried" : "happy")}" alt="${bname()}" width="120" height="120"></div>
     ${nav.svg}<div class="route">${nav.list}</div>
@@ -138,7 +145,30 @@ function renderRoute(p, card, g) {
 }
 
 // ---------- 2. 安心煞車 ----------
+// 已經有房子的人：修繕，或當善良房東
+const optCard = (icon, title, body, btn) => `<div class="card opt"><div class="opt-h">${ICON[icon]}<h3>${title}</h3></div>${body}${btn || ""}</div>`;
+function ownerRoute(p, card) {
+  const D = E.ctx.district(p.workDistrict) || {}, rentEst = Math.round((D.rent_per_ping || 0) * 20 / 500) * 500;
+  return `<p class="lede" style="font-size:18px">你已經降落在自己的星球了。接下來的任務不是存頭期款，而是把家顧好，也可以把空間分享給還在找家的人。</p>
+  <div class="grid2">
+    ${optCard("wrench", "路線一：把家修好", `<ul><li>老公寓可以申請<b>修繕利息補貼</b>、<b>整建維護與電梯補助</b></li><li>用「社區修繕」算未來10年的修繕費、補助和公共基金缺口</li><li>管委會可以走<b>自主更新與整建維護融資</b>，不必等建商</li></ul>`, `<button class="btn" data-tab="tools" data-settool="repair">算社區修繕</button>`)}
+    ${optCard("key", "路線二：當善良房東", `<ul><li>把空房交給<b>社宅包租代管</b>，成為公益出租人，有租金所得與房屋稅、地價稅的優惠</li><li>業者幫忙找房客、收租、修繕，房客也能申請租金補貼</li>${rentEst ? `<li>${p.workDistrict}一間20坪的房子，行情月租約<b>${fmt(rentEst)}元</b>（實價登錄平均）</li>` : ""}</ul>`, `<button class="btn ghost" data-tab="policies">看包租代管與補助</button>`)}
+    ${p.age >= 55 ? optCard("lock", "路線三：讓房子陪你安老", `<ul><li><b>留房養老、以租養老</b>：產權和租金交給銀行信託，每月撥生活費</li><li><b>安養信託＋都更</b>：重建期間的租金、醫療和分回的房子都有保障</li><li>想住得更安全，可以先裝扶手、增設電梯</li></ul>`, `<button class="btn ghost" data-tab="policies" data-jump="bankSec">看補給艦提案</button>`) : ""}
+  </div>`;
+}
+// 65歲以上租屋：多一點租屋選項與社區照顧資訊
+function seniorRoute(p, card) {
+  const a = card.a, soc = DATA.socialHousing.filter((s) => { const m = E.ctx.commute(s.district, p.workDistrict); return m !== null && m <= 30 && SH_ON(s); }).length;
+  return `<p class="lede" style="font-size:18px">這一段航程不趕路。重點是租得安心、住得安全，身邊有人照應。安心租金上限是每月<b>${fmt(a.affordableRent)}元</b>。</p>
+  <div class="grid2">
+    ${optCard("apartment", "租屋選項一：社會住宅", `<ul><li>65歲以上是住宅法的優先照顧對象，社宅有保留戶，租金低於市價</li><li>住家30分鐘內營運中的社宅有<b>${soc}處</b></li><li>社宅多半有電梯與無障礙設計</li></ul>`, `<button class="btn" data-tab="map" data-setmap="social">看附近社宅</button>`)}
+    ${optCard("handshake", "租屋選項二：包租代管", `<ul><li>由政府委託的業者當房東或代管，比較不會因為年紀被拒絕</li><li>租約有保障，還能一起申請租金補貼</li><li>看房時優先找<b>有電梯、低樓層、近市場和診所</b>的房子</li></ul>`, `<button class="btn ghost" data-tab="policies">看租金補貼與包租代管</button>`)}
+    ${optCard("heart", "社區照顧與健康老化", `<ul><li><b>長照專線1966</b>：居家服務、日間照顧、交通接送、輔具與無障礙改善都從這裡申請</li><li><b>社區照顧關懷據點</b>：共餐、健康促進、關懷訪視，多半在里辦公處或活動中心</li><li>選住處時，把走路10分鐘內有沒有公園、診所、據點一起考慮</li></ul><p class="muted">一般資訊，實際服務請洽各縣市長期照顧管理中心。</p>`)}
+    ${optCard("shield", "租屋安全檢查", `<ul><li>避免頂樓加蓋和沒有電梯的高樓層</li><li>浴室要有防滑和扶手，可以申請輔具與居家無障礙補助</li><li>把物件文字貼給我，我幫你做物件健檢</li></ul>`, `<button class="btn ghost" data-tab="tools">物件健檢</button>`)}
+  </div>`;
+}
 function renderBrake(p, card) {
+  if (p.ownsHouse || p.age >= 65) { $("#brake").innerHTML = ""; return; }
   const a = card.a, inc = a.income, d = p.monthlyDebt;
   const pb = E.monthlyPayment(a.bankMaxLoan, a.rate, a.loanYears), pb2 = E.monthlyPayment(a.bankMaxLoan, a.stress, a.loanYears);
   const ps = E.monthlyPayment(a.safeLoan, a.rate, a.loanYears), ps2 = E.monthlyPayment(a.safeLoan, a.stress, a.loanYears);
@@ -174,7 +204,21 @@ function renderGame(p, g) {
       <div class="delta">${g.score} → ${after.score}（${diff >= 0 ? "+" : ""}${diff}分）</div>
       <div>Lv.${after.level} ${after.title}　<b>${after.score >= 60 || diff >= 0 ? "穩住航線了" : "燃料吃緊，看看上方任務"}</b></div></div>`;
   }
-  $("#game").innerHTML = `${head("艦長等級", "score", ["id", "event"])}
+  const BAD = [
+    ["flag", "起飛", "完成航線設定", true, "薪轉帳戶：收入進來就看得到"],
+    ["wallet", "租得穩", "居住支出在安心線內", g.rr <= DATA.params.safe_housing_cost_ratio, "房租自動扣繳，不怕忘記"],
+    ["coins", "補給到手", "申請租金補貼", !!p.claimedSubsidy, "補貼直接撥進帳戶"],
+    ["piggy", "自動加油", "發薪日自動轉存", !!p.autoSaving, "零存整付，存款自己長大"],
+    ["shield", "防護罩", "存滿6個月預備金", g.cover >= 1, "緊急預備金專戶"],
+    ["chart", "頭期款半程", "頭期款進度50%", g.dp >= 0.5, "購屋儲蓄計畫"],
+    ["house", "登陸成家", "頭期款到位", g.dp >= 1, "安心房貸，只借住得穩的額度"],
+  ];
+  const got = BAD.filter((b) => b[3]).length, nextB = BAD.find((b) => !b[3]);
+  const grow = `<div class="grow"><div class="grow-h"><div><div class="grow-k">和華南一起成長</div><b>成家進度 ${got}／${BAD.length}</b></div><div class="grow-bar"><i style="width:${got / BAD.length * 100}%"></i></div></div>
+    <ol class="badges">${BAD.map(([i, n, d, ok, bank]) => `<li class="${ok ? "on" : ""}"><span class="bd">${ICON[i]}</span><b>${n}</b><span>${d}</span><em>${bank}</em></li>`).join("")}</ol>
+    ${nextB ? `<div class="grow-next">下一枚徽章：<b>${nextB[1]}</b>（${nextB[2]}）。每完成一步，${bname()}都會陪你慶祝。</div>` : `<div class="grow-next">七枚徽章都到手了，歡迎回家！</div>`}
+    <p class="muted" style="margin:6px 0 0">徽章旁的銀行服務為概念提案。</p></div>`;
+  $("#game").innerHTML = `${head("艦長等級", "score", ["id", "event"])}${grow}
     <div class="grid2">
       <div class="scorebox"><div class="score">${g.score}</div><div><div class="muted">居住安心分數（滿分100）</div>
         <div class="verdict" style="font-size:24px">Lv.${g.level} ${g.title}</div>
@@ -577,12 +621,20 @@ function wipe(swap) {
 }
 const TABS = [["route", "航線", "route"], ["map", "星圖", "map"], ["policies", "補給站", "doc"], ["game", "等級", "score"], ["tools", "工具艙", "tools"]];
 
+function celebrate(big, small) {
+  if (reduceMotion()) return;
+  const d = document.createElement("div"); d.className = "celebrate";
+  d.innerHTML = `<div class="cel-card"><img src="${bsrc("happy", "png")}" alt="" width="96" height="96"><b>${big}</b><span>${small}</span></div>` + Array.from({ length: 22 }, (_, i) => `<i style="--a:${i * 16.4}deg;--d:${120 + (i * 53) % 160}px;--c:${["#ffdd00", "#5fb4e5", "#4cb648", "#f39200", "#fff"][i % 5]};animation-delay:${(i % 6) * 30}ms"></i>`).join("");
+  document.body.appendChild(d); setTimeout(() => d.remove(), 2200);
+}
 function renderDash() {
   if (!state.done) return;
   const p = state.profile, card = E.pathCard(p), g = E.game(p), t = state.tab;
   $("#dashTabs").innerHTML = TABS.map(([k, l, i]) => `<button data-tab="${k}" aria-pressed="${t === k}">${ic(i)}<span>${l}</span></button>`).join("");
   document.querySelectorAll(".pane").forEach((el) => (el.hidden = el.dataset.pane !== t));
   $("#guide").innerHTML = guide(t, p, card, g);
+  if (state.lastScore != null && g.score > state.lastScore) celebrate(`安心分數 +${g.score - state.lastScore}`, g.level > (state.lastLevel || 0) ? `升級！Lv.${g.level} ${g.title}` : "又往成家星靠近一步");
+  state.lastScore = g.score; state.lastLevel = g.level;
   if (t === "route") { renderRoute(p, card, g); renderBrake(p, card); }
   else if (t === "map") renderMap(p, card.a);
   else if (t === "policies") renderPolicies(p, card);
@@ -691,7 +743,11 @@ function parse(raw) {
   const d = findDistrict(t);
   if (d && /(上班|工作|公司|辦公室|通勤|在.{0,3}(上班|工作))/.test(t)) f.work = d;
   else if (d && HUBS.includes(d) && !/(住|租)/.test(t)) f.work = d;
-  if (/新婚|剛結婚/.test(t)) f.household = { marital: "newlywed", householdSize: 2, minorChildren: 0 };
+  else if (d && (state.profile.retired || f.retired) && !/搬/.test(t)) f.work = d;
+  else if (d && state.pending === "work") f.work = d;
+  if (/(退休|沒有上班|沒在上班|不用上班|不用通勤|沒在通勤)/.test(t)) f.retired = true;
+  if (/(過世|喪偶|獨居|一個人住)/.test(t)) f.household = { marital: "single", householdSize: 1, minorChildren: 0 };
+  else if (/新婚|剛結婚/.test(t)) f.household = { marital: "newlywed", householdSize: 2, minorChildren: 0 };
   else if (/(已婚|結婚|老婆|老公|太太|先生|伴侶|另一半|跟男友|跟女友|同居)/.test(t)) f.household = { marital: "married", householdSize: 2, minorChildren: 0 };
   else if (/(單身|一個人|自己住)/.test(t)) f.household = { marital: "single", householdSize: 1, minorChildren: 0 };
   const solo = /單親/.test(t);
@@ -709,6 +765,7 @@ function applyFacts(p, f) {
   const done = [];
   if (f.age) { p.age = f.age; done.push("age"); }
   if (f.household) { Object.assign(p, f.household); done.push("household"); }
+  if (f.retired) { p.retired = true; p.maxCommute = Math.min(p.maxCommute, 30); done.push("commute"); }
   if (f.income) {
     if (state.done && f.personal && p.householdIncome) { p.householdIncome += f.income - p.monthlyIncome; p.monthlyIncome = f.income; }
     else { p.householdIncome = p.householdSize > 1 && !state.linked ? f.income : null; p.monthlyIncome = p.householdSize > 1 && !state.linked ? Math.round(f.income * 0.55) : f.income; }
@@ -716,7 +773,7 @@ function applyFacts(p, f) {
   }
   if (f.savings != null) { p.savings = f.savings; done.push("savings"); }
   if (f.debt != null) { p.monthlyDebt = f.debt; done.push("debt"); }
-  if (f.work) { if (HUBS.includes(f.work)) { p.workDistrict = f.work; done.push("work"); } }
+  if (f.work) { p.workDistrict = f.work; done.push("work"); }
   if (f.commute) { p.maxCommute = f.commute; done.push("commute"); }
   if (f.housing) { Object.assign(p, f.housing); done.push("housing"); }
   if (f.goal) { p.goal = f.goal; done.push("goal"); }
@@ -725,23 +782,24 @@ function applyFacts(p, f) {
 const echo = (p, keys) => keys.map((k) => ({
   age: `${p.age}歲`, household: p.minorChildren ? `${p.marital === "single" ? "單親，" : ""}家裡有${p.minorChildren}個孩子` : p.marital === "newlywed" ? "新婚" : p.householdSize > 1 ? "跟伴侶住" : "單身",
   income: `月收入${fmt(p.householdIncome || p.monthlyIncome)}元`, savings: `存款${wan(p.savings)}`, debt: p.monthlyDebt ? `每月還款${fmt(p.monthlyDebt)}元` : "沒有貸款",
-  work: `在${p.workDistrict}上班`, commute: `通勤${p.maxCommute}分鐘內`, housing: p.ownsHouse ? "已經有房子" : p.currentRent ? `現在月租${fmt(p.currentRent)}元` : "住家裡",
+  work: p.retired ? `住在${p.workDistrict}` : `在${p.workDistrict}上班`, commute: p.retired ? "已退休，找住家附近30分鐘內" : `通勤${p.maxCommute}分鐘內`, housing: p.ownsHouse ? "已經有房子" : p.currentRent ? `現在月租${fmt(p.currentRent)}元` : "住家裡",
   goal: p.goal === "buy" ? "想買房" : p.goal === "rent" ? "先租得穩" : "還不確定",
 }[k])).join("、");
 
 // --- 每一題怎麼問 ---
 const Q = {
-  age: { q: "先從簡單的開始：你幾歲？", chips: [["20–24歲", 22], ["25–29歲", 27], ["30–34歲", 32], ["35–39歲", 37], ["40–49歲", 44]].map(([l, v]) => chip(l, "set", { age: v })) },
+  age: { q: "先從簡單的開始：你幾歲？", chips: [["20–24歲", 22], ["25–29歲", 27], ["30–34歲", 32], ["35–39歲", 37], ["40–49歲", 44], ["50–64歲", 57], ["65歲以上", 68]].map(([l, v]) => chip(l, "set", { age: v })) },
   household: { q: "你跟誰住？新婚、有小孩的家庭補貼會加碼。", chips: [chip("自己一個人", "set", { household: { marital: "single", householdSize: 1, minorChildren: 0 } }), chip("跟伴侶", "set", { household: { marital: "married", householdSize: 2, minorChildren: 0 } }), chip("新婚2年內", "set", { household: { marital: "newlywed", householdSize: 2, minorChildren: 0 } }), chip("有1個孩子", "set", { household: { marital: "married", householdSize: 3, minorChildren: 1 } }), chip("有2個孩子", "set", { household: { marital: "married", householdSize: 4, minorChildren: 2 } })] },
   income: { q: () => (state.profile.householdSize > 1 ? "全家每月收入大約多少？選區間或直接打數字都可以。" : "你每月收入大約多少？選區間或直接打數字都可以。"), chips: [[30000, "3萬左右"], [40000, "4萬"], [50000, "5萬"], [60000, "6萬"], [80000, "8萬"], [100000, "10萬以上"]].map(([v, l]) => chip(l, "set", { income: v })) },
   savings: { q: "現在存款大約多少？這會決定頭期款要存幾年。", chips: [[100000, "10萬以下"], [300000, "30萬"], [500000, "50萬"], [1000000, "100萬"], [2000000, "200萬以上"]].map(([v, l]) => chip(l, "set", { savings: v })) },
   debt: { q: "每月有在還的貸款嗎？車貸、學貸、信貸都算。", chips: [[0, "沒有"], [3000, "3千左右"], [8000, "8千左右"], [15000, "1萬5左右"]].map(([v, l]) => chip(l, "set", { debt: v })) },
-  work: { q: "你在哪一區上班？我會用它來算通勤範圍。", chips: HUBS.map((h) => chip(h, "set", { work: h })) },
+  work: { q: () => (state.profile.retired ? "那你住在哪一區？我用它找附近的房子、社宅和照顧資源。可以直接打區名。" : "你在哪一區上班？我會用它來算通勤範圍。已退休或不用通勤也可以選。"), get chips() { return [...(state.profile.retired ? [] : [chip("已退休／不用通勤", "set", { retired: true })]), ...HUBS.map((h) => chip(h, "set", { work: h }))]; } },
   commute: { q: "通勤最多能接受多久？", chips: [20, 30, 40, 60].map((m) => chip(`${m}分鐘`, "set", { commute: m })) },
   housing: { q: "你現在住哪裡？如果在租屋，直接告訴我月租就好。", chips: [chip("住家裡", "set", { housing: { currentRent: 0, ownsHouse: false } }), ...[[9000, "租屋，1萬內"], [13000, "租屋，1萬3"], [17000, "租屋，1萬7"], [22000, "租屋，2萬2"]].map(([v, l]) => chip(l, "set", { housing: { currentRent: v, ownsHouse: false } })), chip("已經有房子", "set", { housing: { currentRent: 0, ownsHouse: true } })] },
   goal: { q: "最後一題：接下來你比較想？", chips: [chip("先租得穩", "set", { goal: "rent" }), chip("存錢買房", "set", { goal: "buy" }), chip("還不確定", "set", { goal: "undecided" })] },
 };
 function askNext() {
+  if (state.profile.ownsHouse && state.filled.has("housing")) state.filled.add("goal");
   const k = SLOTS.find((s) => !state.filled.has(s));
   if (!k) return finishCollect();
   state.pending = k;
@@ -759,7 +817,8 @@ function finishCollect() {
   const over = p.currentRent && p.currentRent > s.rent;
   const go = () => {
     state.done = true;
-    bot(`艦長，航線畫好了！右邊（手機請點下方的「航線」）就是你的駕駛艙儀表板。<br><b>${s.verdict}</b>：居住支出建議在每月<b>${fmt(s.rent)}元</b>以內，照這樣每月可以存<b>${fmt(s.save)}元</b>${s.years ? `，大約<b>${s.years}年</b>存到頭期款` : ""}。`,
+    if (state.profile.ownsHouse || state.profile.age >= 65) bot(`艦長，航線畫好了！我的建議是「<b>${s.verdict}</b>」，右邊（手機請點下方的「航線」）有幾條適合你的路線。`, { mood: "happy" });
+    else bot(`艦長，航線畫好了！右邊（手機請點下方的「航線」）就是你的駕駛艙儀表板。<br><b>${s.verdict}</b>：居住支出建議在每月<b>${fmt(s.rent)}元</b>以內，照這樣每月可以存<b>${fmt(s.save)}元</b>${s.years ? `，大約<b>${s.years}年</b>存到頭期款` : ""}。`,
       { mood: over ? "worried" : "happy", chips: nextChips() });
     if (over) bot(`不過你現在月租${fmt(p.currentRent)}元，比安心上限多${fmt(p.currentRent - s.rent)}元。要不要我幫你找通勤範圍內、比較剛好的房子？`, { mood: "worried" });
     const top = P.ranked(p, s.card).find((x) => x.status !== E.NO && x.value > 0);
@@ -941,9 +1000,10 @@ function handleText(text) {
     const bare = state.pending === "age" && text.match(/(\d{2})/);
     let f = bare && !/歲/.test(text) ? { ...parse(text.replace(bare[1], bare[1] + "歲")) } : parse(text);
     // 只回數字或換個說法（年金3萬、150萬）時，依目前這一題來理解
-    if (!Object.keys(f).length && /\d|[一二兩三四五六七八九十]/.test(text)) {
+    const need = { income: "income", savings: "savings", debt: "debt", commute: "commute", housing: "housing" }[state.pending];
+    if (need && !(need in f) && !(need === "housing" && f.rent) && /\d|[一二兩三四五六七八九十]/.test(text)) {
       const pre = { income: "月收入", savings: "存款", debt: "每月還款", commute: "通勤", housing: "月租" }[state.pending];
-      if (pre) f = parse(pre + text.replace(/年金|退休金|薪水|大概|左右|而已|啦|吧/g, "") + (state.pending === "commute" && !/分/.test(text) ? "分鐘" : ""));
+      if (pre) f = { ...f, ...parse(pre + text.replace(/年金|退休金|薪水|大概|左右|而已|啦|吧/g, "") + (state.pending === "commute" && !/分/.test(text) ? "分鐘" : "")) };
     }
     const ks = applyFacts(state.profile, f);
     ks.forEach((k) => state.filled.add(k));
@@ -980,7 +1040,7 @@ function handleChip(c) {
   });
 }
 function demoPick() { bot("選一位示範人物：", { chips: PERSONAS.map((x) => chip(`${x.label}（${x.sub}）`, "persona", x.id)) }); }
-const INTRO_CARD = () => `<div class="intro-card"><img src="${anim("happy")}" alt="探索家：屋形駕駛艙、方形輪子的小探勘車" width="200" height="200"><div><div class="intro-kicker">人生太空探險・領航探勘車</div><div class="intro-name">探索家</div><div class="intro-tags"><span>雷達天線：讀實價登錄</span><span>警示燈：超過安心線</span><span>減速推進器：不讓你借過頭</span></div></div></div>`;
+const INTRO_CARD = () => `<div class="intro-card"><img src="${anim("happy")}" alt="探索家：屋形駕駛艙、方形輪子的小探勘車" width="200" height="200"><div><div class="intro-kicker">住的事，都交給華南</div><div class="intro-name">探索家</div><div class="intro-tags"><span>雷達天線：讀實價登錄</span><span>警示燈：超過安心線</span><span>減速推進器：不讓你借過頭</span></div></div></div>`;
 function reset() {
   Object.assign(state, { profile: E.defaultProfile({ name: "你" }), chat: [], chips: [], filled: new Set(), pending: null, done: false, linked: false, whatIf: null, view: "chat", tab: "route", event: null, choseSafe: false });
   introduce();
@@ -993,7 +1053,7 @@ function introduce() {
   // 一次只浮現一句短話；讀完才出下一句，也可以點「下一句」
   const lines = [
     [`嗨，艦長！我是<b>${bname()}</b>。`, "happy", INTRO_CARD()],
-    ["接下來這趟，是你的<b>人生太空探險</b>。", "happy"],
+    ["<b>住的事，都交給華南。</b>接下來這趟，是你的人生太空探險。", "happy"],
     ["每個人都在找一顆能安心降落的星球。", "idle"],
     ["但我看過太多迫降：有人住進頂樓加蓋，有人借到滿，一升息就卡在半路。", "worried"],
     ["所以出發前，我先幫你掃描航線。", "idle"],
@@ -1068,6 +1128,8 @@ document.addEventListener("click", (e) => {
     if (ds.nav === "map") { fitKey = ""; setTimeout(() => { renderDash(); LM && LM.invalidateSize(); }, 80); }
     return;
   }
+  if (ds.settool) state.tool = ds.settool;
+  if (ds.setmap) { state.mapKind = ds.setmap; state.sel = null; }
   if (ds.tab) { setTab(ds.tab); if (ds.jump) setTimeout(() => document.getElementById(ds.jump)?.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" }), 450); return; }
   if (t.id === "fab") { state.view = "chat"; render(); enter($("#chat")); return; }
   if (ds.tool) { state.tool = ds.tool; renderDash(); enter($("#tools-body")); return; }
