@@ -1,0 +1,3 @@
+[0:v]scale=276:276,rotate=angle='-.07*sin(PI*t)*sin(PI*t)':ow=304:oh=304:c=black@0[moving];
+color=c=black@0:s=352x352:r=24:d=2,format=rgba[canvas];
+[canvas][moving]overlay=x='22-12*sin(PI*t)*sin(PI*t)':y='18+3*sin(PI*t)*sin(PI*t)':format=auto,scale=320:320,format=rgba[out]

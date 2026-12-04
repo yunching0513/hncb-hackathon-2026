@@ -42,3 +42,12 @@ python3 -m http.server 8000
 ## 安全
 
 - 不要把任何憑證（AWS金鑰、Token）寫進程式碼或推上GitHub；`.env` 已列在 `.gitignore`。
+
+
+## 四位角色與連續動畫
+
+角色素材已補齊小n、方舟、探探與環環，每位包含待機、開心、擔心、安心煞車的透明動畫及PNG後備，存放在 `assets/companions/`。
+
+開啟 [continuous.html](continuous.html) 可觀看四位角色12秒循環，依序「待機 → 開心 → 擔心 → 安心煞車 → 回到待機」，轉場0.25秒，並可暫停或依系統偏好減少動態。
+
+使用 `python3 animation/export_continuous.py --output /absolute/output/path` 可重製四支MP4、四支GIF、四支透明WebP、四角色合輯與ZIP。需 FFmpeg、libwebp、Python 3及Pillow；中文字型可修改腳本的 `FONT`。動畫工程與透明原稿一併保留在 `animation/` 及 `assets/companions/source/`。
