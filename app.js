@@ -89,9 +89,9 @@ function renderRoute(p, card, g) {
       <div class="split-bar">${parts.map(([k, v, c]) => `<span style="width:${(v / tot) * 100}%;background:${c}" title="${k}${fmt(v)}元"></span>`).join("")}</div>
       <div class="split-legend">${parts.map(([k, v, c, i]) => `<div><i style="background:${c}"></i><span>${k}</span><b>${fmt(v)}元</b></div>`).join("")}</div>
       ${over ? flag(`你現在月租${fmt(p.currentRent)}元，比安心上限多${fmt(p.currentRent - a.affordableRent)}元。`) : ""}</div>`;
-  $("#route").innerHTML = `${head("你的居住航線", "route", ["id"])}
+  $("#route").innerHTML = `${head("你的人生航線", "route", ["id"])}
     <div class="muted">${p.name}的建議</div><div class="verdict">${card.verdict}</div>
-    <div class="planet-k">你在航線上的位置：<b>${PLANETS[g.level - 1][0]}</b>，下一站<b>${PLANETS[g.level][0]}</b></div>${planetStrip(g.level - 1)}
+    <div class="planet-k">艦長，你現在的位置：<b>${PLANETS[g.level - 1][0]}</b>，下一站<b>${PLANETS[g.level][0]}</b></div>${planetStrip(g.level - 1)}
     ${split}
     <div class="route">${routeSVG(p, g, card)}</div>
     <div class="metrics">
@@ -146,7 +146,7 @@ function renderGame(p, g) {
       <div class="delta">${g.score} → ${after.score}（${diff >= 0 ? "+" : ""}${diff}分）</div>
       <div>Lv.${after.level} ${after.title}　<b>${after.score >= 60 || diff >= 0 ? "穩住航線了" : "燃料吃緊，看看上方任務"}</b></div></div>`;
   }
-  $("#game").innerHTML = `${head("探險等級", "score", ["id", "event"])}
+  $("#game").innerHTML = `${head("艦長等級", "score", ["id", "event"])}
     <div class="grid2">
       <div class="scorebox"><div class="score">${g.score}</div><div><div class="muted">居住安心分數（滿分100）</div>
         <div class="verdict" style="font-size:24px">Lv.${g.level} ${g.title}</div>
@@ -715,7 +715,7 @@ function finishCollect() {
   const over = p.currentRent && p.currentRent > s.rent;
   const go = () => {
     state.done = true;
-    bot(`我幫你整理好了，右邊（手機請點「儀表板」）就是你的居住儀表板。<br><b>${s.verdict}</b>：居住支出建議在每月<b>${fmt(s.rent)}元</b>以內，照這樣每月可以存<b>${fmt(s.save)}元</b>${s.years ? `，大約<b>${s.years}年</b>存到頭期款` : ""}。`,
+    bot(`艦長，航線畫好了！右邊（手機請點「儀表板」）就是你的駕駛艙儀表板。<br><b>${s.verdict}</b>：居住支出建議在每月<b>${fmt(s.rent)}元</b>以內，照這樣每月可以存<b>${fmt(s.save)}元</b>${s.years ? `，大約<b>${s.years}年</b>存到頭期款` : ""}。`,
       { mood: over ? "worried" : "happy", chips: nextChips() });
     if (over) bot(`不過你現在月租${fmt(p.currentRent)}元，比安心上限多${fmt(p.currentRent - s.rent)}元。要不要我幫你找通勤範圍內、比較剛好的房子？`, { mood: "worried" });
     const top = P.ranked(p, s.card).find((x) => x.status !== E.NO && x.value > 0);
@@ -897,7 +897,7 @@ function handleChip(c) {
   });
 }
 function demoPick() { bot("選一位示範人物：", { chips: PERSONAS.map((x) => chip(`${x.label}（${x.sub}）`, "persona", x.id)) }); }
-const INTRO_CARD = () => `<div class="intro-card"><img src="${anim("happy")}" alt="探索家：屋形駕駛艙、方形輪子的小探勘車" width="200" height="200"><div><div class="intro-kicker">居住星系探勘車</div><div class="intro-name">探索家</div><div class="intro-tags"><span>雷達天線：讀實價登錄</span><span>警示燈：超過安心線</span><span>減速推進器：不讓你借過頭</span></div></div></div>`;
+const INTRO_CARD = () => `<div class="intro-card"><img src="${anim("happy")}" alt="探索家：屋形駕駛艙、方形輪子的小探勘車" width="200" height="200"><div><div class="intro-kicker">人生太空探險・領航探勘車</div><div class="intro-name">探索家</div><div class="intro-tags"><span>雷達天線：讀實價登錄</span><span>警示燈：超過安心線</span><span>減速推進器：不讓你借過頭</span></div></div></div>`;
 function reset() {
   Object.assign(state, { profile: E.defaultProfile({ name: "你" }), chat: [], chips: [], filled: new Set(), pending: null, done: false, linked: false, whatIf: null, view: "chat", tab: "route", event: null, choseSafe: false });
   introduce();
@@ -908,11 +908,11 @@ const PLANETS = [["租得穩星", "房租在安心線內"], ["存得下星", "�
 const planetStrip = (cur = -1) => `<ol class="planets" aria-label="居住星系航線">${PLANETS.map(([n, d], i) => `<li class="${i < cur ? "done" : i === cur ? "here" : ""}"><i class="pl pl${i}" aria-hidden="true"></i><b>${n}</b><span>${d}</span></li>`).join("")}</ol>`;
 function introduce() {
   const lines = [
-    ["嗨！我是<b>探索家</b>，一台在居住星系巡航的小探勘車。", "happy", INTRO_CARD()],
+    ["嗨，艦長！我是<b>探索家</b>，陪你出發的領航探勘車。接下來這趟，是你的<b>人生太空探險</b>。", "happy", INTRO_CARD()],
     ["在這個星系，每個人都在找一顆能安心降落的星球。我在補給站看過太多迫降：有人降落在頂樓加蓋的小行星，夏天熱、颱風漏水，還領不到補給；有人照銀行「最多能借」的額度把燃料加到滿，一遇上升息風暴就卡在半路。", "worried"],
     ["所以我被造成一台探勘車，任務是在你出發前先掃描航線。<b>雷達天線</b>讀內政部實價登錄的行情，<b>警示燈</b>在房租或房貸超過安心線時會亮，<b>減速推進器</b>會在你想借太多時幫你減速。", "idle"],
-    ["你的航線上有六顆星球，存款就是燃料，政府補助是沿路的補給站：", "happy", planetStrip()],
-    ["回答幾個問題，我就幫你畫出航線：租多少才安心、每月加多少燃料、什麼時候能登陸買房，還有北北基桃61區的登陸點和社宅基地。", "happy"],
+    ["這趟探險由你掌舵，我負責導航。你的人生航線上有六顆星球，存款就是燃料，政府補助是沿路的補給站，銀行是可以並肩的補給艦：", "happy", planetStrip()],
+    ["告訴我你的起飛條件，我就幫你畫出航線：租多少才安心、每月加多少燃料、什麼時候能登陸買房，還有北北基桃61區的登陸點和社宅基地。", "happy"],
     [INTRO_EG, "idle"],
   ];
   const chips = [chip("用帳戶資料帶入（模擬）", "link"), chip("一題一題來", "start"), chip("看示範人物", "demo")];
@@ -929,7 +929,7 @@ function introduce() {
 function skipIntro() {
   state.introTimer?.forEach(clearTimeout); state.introTimer = [];
   state.chat = []; state.typing = false;
-  bot("嗨！我是<b>探索家</b>，居住星系的小探勘車。你的航線有六顆星球，存款是燃料，政府補助是補給站。", { mood: "happy", card: INTRO_CARD() + planetStrip() });
+  bot("嗨，艦長！我是<b>探索家</b>，陪你進行人生太空探險的領航探勘車。你的航線有六顆星球，存款是燃料，政府補助是補給站。", { mood: "happy", card: INTRO_CARD() + planetStrip() });
   bot(INTRO_EG, { chips: [chip("用帳戶資料帶入（模擬）", "link"), chip("一題一題來", "start"), chip("看示範人物", "demo")] });
 }
 
