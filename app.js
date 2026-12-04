@@ -525,6 +525,7 @@ function bankSection(p, card) {
   return `<section class="bank" id="bankSec" aria-labelledby="bankH">
     <h3 class="bank-h" id="bankH"><span class="bank-ship" aria-hidden="true"></span>補給艦：金融怎麼改變居住系統</h3>
     <p class="lede" style="font-size:17px">補給站是政府的補助，補給艦是銀行。以下是我們對華南銀行的概念提案：從「提供不動產資金」走向「一起改變居住系統」，用四個槓桿讓資金流向可負擔、人本、永續的住宅。</p>
+    <div class="esg">${B.ESG.map((x) => `<div class="esg-c esg-${x.k}"><div class="esg-k">${x.k}</div><b>${x.name}</b><p>${x.what}</p><p class="muted">${x.value}</p></div>`).join("")}</div>
     <div class="card bank-you"><b>和你有關的</b><ul>${mine.map(([id, t]) => `<li><b>${byId[id].name}</b>：${t}</li>`).join("")}</ul></div>
     ${B.LEVERS.map((L) => `<div class="lever"><div class="lever-h"><span class="lv-n">槓桿${L.id}</span><b>${L.name}</b><span class="muted">${L.line}</span></div>
       ${B.IDEAS.filter((x) => x.lever === L.id).map(idea).join("")}${L.id === 2 ? sllCard() : ""}</div>`).join("")}

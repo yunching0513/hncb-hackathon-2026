@@ -100,3 +100,10 @@ export function forUser(p, a) {
   if (p.goal === "buy") out.sort((x, y) => (y[0] === "greenMortgage") - (x[0] === "greenMortgage"));
   return out;
 }
+
+// 本案的ESG與社會共融價值（對照App裡已有的功能）
+export const ESG = [
+  { k: "E", name: "環境", what: "綠色房貸、老屋節能修繕、人本空間SLL（綠建築、低車位）", value: "資金導向既有住宅改善與低碳街區" },
+  { k: "S", name: "社會共融", what: "北北基桃61區、115處社宅資格、9項政策比對、白話對話、物件健檢", value: "把青年、租屋族、婚育家庭與偏遠地區居民接回來" },
+  { k: "G", name: "治理", what: "減速推進器、規則引擎加可解釋AI、資料附來源、不上傳個資", value: "負責任授信、降低違約風險、資訊透明" },
+];
