@@ -117,7 +117,7 @@ function renderRoute(p, card, g) {
       ${over ? flag(`你現在月租${fmt(p.currentRent)}元，比安心上限多${fmt(p.currentRent - a.affordableRent)}元。`) : ""}</div>`;
   const nav = routeSVG(p, g, card);
   $("#route").innerHTML = `${head("你的人生航線", "route", ["id"])}
-    <div class="muted">${p.name}的建議</div><div class="verdict">${card.verdict}</div>
+    <div class="verdict-row"><div><div class="muted">${p.name}的建議</div><div class="verdict">${card.verdict}</div></div><img class="verdict-buddy" src="${anim(over ? "worried" : "happy")}" alt="${bname()}" width="120" height="120"></div>
     ${nav.svg}<div class="route">${nav.list}</div>
     <button class="lvl-link" data-tab="game"><span>${ICON.coins}</span><span><b>艦長等級 Lv.${g.level}</b><span class="muted">${g.title}・安心分數${g.score}</span></span><span aria-hidden="true">›</span></button>
     ${split}

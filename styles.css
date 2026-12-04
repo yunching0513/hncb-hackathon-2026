@@ -719,3 +719,6 @@ th{border-bottom-color:#5fb4e5}
 .msg.old{animation:none}
 .msg:not(.old){animation:msgRise .6s cubic-bezier(.2,.9,.3,1) both}
 @keyframes msgRise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+.verdict-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.verdict-buddy{width:120px;height:120px;object-fit:contain;flex:none;filter:drop-shadow(0 0 14px rgba(95,180,229,.5))}
+@media (max-width:640px){.verdict-buddy{width:96px;height:96px}}
