@@ -557,3 +557,31 @@ details.more[open]{padding-bottom:12px}
 .esg-c p{margin:6px 0 0;font-size:14px}
 .esg-k{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:800 18px var(--font-display);color:#fff;margin-bottom:6px}
 .esg-E .esg-k{background:#2f7d2b}.esg-S .esg-k{background:var(--blueink)}.esg-G .esg-k{background:var(--deep)}
+/* 插圖與圖示 */
+.sec-head.has-illo{grid-template-columns:auto 1fr auto auto}
+.sec-head .illo{width:150px;height:112px;flex:none}
+.illo,.ico{display:block}
+.ico{width:40px;height:40px;flex:none}
+.pol summary{display:grid;grid-template-columns:auto auto 1fr;align-items:center;gap:6px 12px}
+.pol summary .pol-head{grid-column:1/-1}
+.pol-ico .ico{width:44px;height:44px}
+.idea summary{flex-direction:row !important;align-items:center;gap:14px}
+.idea summary>span:last-child{display:flex;flex-direction:column;gap:2px}
+.idea-ico .ico{width:46px;height:46px}
+.bank-h{justify-content:space-between}
+.bank-h .illo{width:150px;height:112px}
+.esg-top{display:flex;align-items:center;justify-content:space-between}
+.esg-top .ico{width:44px;height:44px}
+.metric .ico{width:38px;height:38px;margin-bottom:6px}
+.sh-card{position:relative}
+.sh-illo{position:absolute;right:14px;top:10px;width:110px;height:82px;opacity:.95}
+.sh-card h3,.sh-card .card-top{padding-right:120px}
+@media (max-width:640px){
+  .sec-head .illo{width:96px;height:72px}
+  .sec-head.has-illo{grid-template-columns:auto 1fr auto}
+  .sec-head.has-illo>div{grid-column:2/3}
+  .sec-head.has-illo .illo{grid-row:1/3;grid-column:3}
+  .bank-h .illo{width:100px;height:75px}
+  .sh-illo{width:80px;height:60px}
+  .sh-card h3,.sh-card .card-top{padding-right:86px}
+}

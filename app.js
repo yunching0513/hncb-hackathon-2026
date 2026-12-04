@@ -3,6 +3,7 @@ import { DATA } from "./data.js";
 import { GEO } from "./geo.js";
 import * as P from "./policies.js";
 import * as B from "./bank.js";
+import { SPOT, ICON, POLICY_ICON, IDEA_ICON } from "./illos.js";
 
 const { fmt, wan, pct } = E;
 const $ = (s) => document.querySelector(s);
@@ -31,7 +32,7 @@ const state = {
 const statusTag = (s) => `<span class="status ${s === E.OK ? "s-ok" : s === E.MAYBE ? "s-maybe" : "s-no"}">${s}</span>`;
 const ic = (id) => `<svg class="icon" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 const CAT = { id: "識別", move: "交通・通勤", event: "警示・事件", info: "資訊" };
-const head = (zh, icon, cats = []) => `<div class="sec-head">${ic(icon)}<h2>${zh}</h2><div>${cats.map((c) => `<span class="cat c-${c}">${CAT[c]}</span>`).join(" ")}</div></div>`;
+const head = (zh, icon, cats = []) => `<div class="sec-head${SPOT[icon] ? " has-illo" : ""}">${ic(icon)}<h2>${zh}</h2><div>${cats.map((c) => `<span class="cat c-${c}">${CAT[c]}</span>`).join(" ")}</div>${SPOT[icon] || ""}</div>`;
 const note = (t) => `<div class="note">${ic("info")}<span>${t}</span></div>`;
 const flag = (t) => `<div class="flag">${ic("alert")}<span>${t}</span></div>`;
 
@@ -95,9 +96,9 @@ function renderRoute(p, card, g) {
     ${split}
     <div class="route">${routeSVG(p, g, card)}</div>
     <div class="metrics">
-      <div class="metric id"><div class="k">居住支出安心上限</div><div class="v">${fmt(a.affordableRent)}元</div></div>
-      <div class="metric"><div class="k">照這樣租屋每月可存</div><div class="v">${fmt(a.monthlySaving)}元</div></div>
-      <div class="metric"><div class="k">安心房貸額度</div><div class="v">${wan(a.safeLoan)}</div></div>
+      <div class="metric id">${ICON.wallet}<div class="k">居住支出安心上限</div><div class="v">${fmt(a.affordableRent)}元</div></div>
+      <div class="metric">${ICON.piggy}<div class="k">照這樣租屋每月可存</div><div class="v">${fmt(a.monthlySaving)}元</div></div>
+      <div class="metric">${ICON.house}<div class="k">安心房貸額度</div><div class="v">${wan(a.safeLoan)}</div></div>
       <div class="metric"><div class="k">存到頭期款</div><div class="v">${years === 0 ? "已足夠" : years === null ? "無法估算" : `約${years}年`}</div></div>
     </div>
     <h3 class="sub">可以申請的政策</h3>
@@ -357,7 +358,7 @@ function svgSocial(p, items, near) {
 }
 function socialDetail(p, it) {
   const { s, commute, elig } = it, R = DATA.socialRules[s.city], C = DATA.socialRules.common;
-  return `<div class="card sh-card" style="margin:0 0 16px"><div class="card-top"><span class="status ${SH_ON(s) ? "s-ok" : "s-maybe"}" style="margin:0">${s.status}</span><span class="muted">${s.city}${s.district.replace(/^基隆/, "")}${s.units ? `・${fmt(s.units)}戶` : ""}・${s.operator}</span></div>
+  return `<div class="card sh-card" style="margin:0 0 16px">${SPOT.social.replace('class="illo"', 'class="illo sh-illo"')}<div class="card-top"><span class="status ${SH_ON(s) ? "s-ok" : "s-maybe"}" style="margin:0">${s.status}</span><span class="muted">${s.city}${s.district.replace(/^基隆/, "")}${s.units ? `・${fmt(s.units)}戶` : ""}・${s.operator}</span></div>
     <h3>${esc(s.name)}</h3>${s.address ? `<p class="muted" style="margin:4px 0 0">${esc(s.address)}</p>` : ""}
     <div class="price" style="font-size:20px">到${p.workDistrict}約${commute ?? "-"}分鐘${E.ctx.commuteEstimated(s.district, p.workDistrict) ? `<span class="muted" style="font-size:13px;font-weight:400">（距離粗估）</span>` : ""}</div>
     <p style="margin:10px 0 4px"><b>你的資格：</b><span class="status ${elig.status === E.NO ? "s-no" : "s-maybe"}" style="margin:0 0 0 4px">${elig.status === E.NO ? "目前不符合" : "可登記抽籤"}</span></p>
@@ -498,7 +499,7 @@ function renderPolicies(p, card) {
   $("#policies").innerHTML = `${head("補給站：你可以用的政策", "doc", ["info"])}
     <p class="lede" style="font-size:18px">依你的條件比對${list.length}項中央與雙北住房政策。${total ? `能直接換算成錢的部分，一年約<b>${fmt(total)}元</b>。` : ""}</p>
     <div class="pol-list">${list.map((x) => `<details class="card pol" ${x.status === E.OK ? "open" : ""}>
-      <summary><span class="pol-st">${statusTag(x.status)}</span><span class="pol-name"><b>${x.short}</b><span class="muted">${x.agency}｜${x.stage}</span></span><span class="pol-head">${x.headline}</span></summary>
+      <summary><span class="pol-ico">${ICON[POLICY_ICON[x.id]] || ICON.coins}</span><span class="pol-st">${statusTag(x.status)}</span><span class="pol-name"><b>${x.short}</b><span class="muted">${x.agency}｜${x.stage}</span></span><span class="pol-head">${x.headline}</span></summary>
       <p>${x.summary}</p>
       <ul>${x.reasons.map((r) => `<li>${r}</li>`).join("")}</ul>
       <div class="muted">申請期間：${x.period}<br>怎麼申請：${x.how}</div>
@@ -519,13 +520,13 @@ function sllCard() {
 }
 function bankSection(p, card) {
   const mine = B.forUser(p, card.a), byId = Object.fromEntries(B.IDEAS.map((x) => [x.id, x]));
-  const idea = (x) => `<details class="card idea"><summary><b>${x.name}</b><span class="muted">${x.who}</span></summary>
+  const idea = (x) => `<details class="card idea"><summary><span class="idea-ico">${ICON[IDEA_ICON[x.id]] || ICON.coins}</span><span><b>${x.name}</b><span class="muted">${x.who}</span></span></summary>
       <p>${x.what}</p><p><b>對銀行：</b>${x.bank}</p><p><b>對你：</b>${x.you}</p>
       ${x.sources.length ? `<div class="pol-src">依據：${x.sources.map((s) => `<a href="${s.url}" target="_blank" rel="noopener">${s.title}</a>`).join("、")}</div>` : ""}</details>`;
   return `<section class="bank" id="bankSec" aria-labelledby="bankH">
-    <h3 class="bank-h" id="bankH"><span class="bank-ship" aria-hidden="true"></span>補給艦：金融怎麼改變居住系統</h3>
+    <h3 class="bank-h" id="bankH">補給艦：金融怎麼改變居住系統${SPOT.bank}</h3>
     <p class="lede" style="font-size:17px">補給站是政府的補助，補給艦是銀行。以下是我們對華南銀行的概念提案：從「提供不動產資金」走向「一起改變居住系統」，用四個槓桿讓資金流向可負擔、人本、永續的住宅。</p>
-    <div class="esg">${B.ESG.map((x) => `<div class="esg-c esg-${x.k}"><div class="esg-k">${x.k}</div><b>${x.name}</b><p>${x.what}</p><p class="muted">${x.value}</p></div>`).join("")}</div>
+    <div class="esg">${B.ESG.map((x) => `<div class="esg-c esg-${x.k}"><div class="esg-top"><div class="esg-k">${x.k}</div>${ICON[{ E: "leaf", S: "heart", G: "shield" }[x.k]]}</div><b>${x.name}</b><p>${x.what}</p><p class="muted">${x.value}</p></div>`).join("")}</div>
     <div class="card bank-you"><b>和你有關的</b><ul>${mine.map(([id, t]) => `<li><b>${byId[id].name}</b>：${t}</li>`).join("")}</ul></div>
     ${B.LEVERS.map((L) => `<div class="lever"><div class="lever-h"><span class="lv-n">槓桿${L.id}</span><b>${L.name}</b><span class="muted">${L.line}</span></div>
       ${B.IDEAS.filter((x) => x.lever === L.id).map(idea).join("")}${L.id === 2 ? sllCard() : ""}</div>`).join("")}
