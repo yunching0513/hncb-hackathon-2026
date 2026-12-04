@@ -759,7 +759,7 @@ function finishCollect() {
   const over = p.currentRent && p.currentRent > s.rent;
   const go = () => {
     state.done = true;
-    bot(`艦長，航線畫好了！右邊（手機請點「儀表板」）就是你的駕駛艙儀表板。<br><b>${s.verdict}</b>：居住支出建議在每月<b>${fmt(s.rent)}元</b>以內，照這樣每月可以存<b>${fmt(s.save)}元</b>${s.years ? `，大約<b>${s.years}年</b>存到頭期款` : ""}。`,
+    bot(`艦長，航線畫好了！右邊（手機請點下方的「航線」）就是你的駕駛艙儀表板。<br><b>${s.verdict}</b>：居住支出建議在每月<b>${fmt(s.rent)}元</b>以內，照這樣每月可以存<b>${fmt(s.save)}元</b>${s.years ? `，大約<b>${s.years}年</b>存到頭期款` : ""}。`,
       { mood: over ? "worried" : "happy", chips: nextChips() });
     if (over) bot(`不過你現在月租${fmt(p.currentRent)}元，比安心上限多${fmt(p.currentRent - s.rent)}元。要不要我幫你找通勤範圍內、比較剛好的房子？`, { mood: "worried" });
     const top = P.ranked(p, s.card).find((x) => x.status !== E.NO && x.value > 0);
