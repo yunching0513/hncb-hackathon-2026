@@ -519,7 +519,7 @@ function renderCheck(p, a) {
   }
   $("#check").innerHTML = `${head("物件健檢", "check", ["info", "event"])}
     <p class="lede" style="font-size:18px">貼上你在房仲或租屋網站看到的物件文字，幫你看價格合不合理、負不負擔得起、能不能用政策、社區修繕風險。</p>
-    <div class="seg" style="margin-top:18px">${Object.keys(SAMPLES).map((k) => `<button data-sample="${k}" aria-pressed="${state.sample === k}">${k}</button>`).join("")}</div>
+    <div class="seg samples" style="margin-top:18px">${Object.keys(SAMPLES).map((k) => `<button data-sample="${k}" aria-pressed="${state.sample === k}">${k}</button>`).join("")}</div>
     <textarea id="checkText" aria-label="物件文字">${state.checkText}</textarea>
     <p class="muted">${got.map(([k, v]) => `${k}：${v}`).join("　")}</p>
     <div class="metrics">
@@ -1168,3 +1168,10 @@ document.addEventListener("input", (e) => {
 
 reset();
 render();
+
+// 手機版：較短的輸入提示；桌機預設展開「關於本作品」
+(() => {
+  const narrow = window.matchMedia("(max-width:699px)").matches;
+  if (narrow) $("#chatInput").placeholder = "說說你的狀況，或直接提問";
+  const ab = document.getElementById("aboutBox"); if (ab && !window.matchMedia("(max-width:999px)").matches) ab.open = true;
+})();

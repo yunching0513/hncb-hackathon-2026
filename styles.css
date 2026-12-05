@@ -762,3 +762,35 @@ th{border-bottom-color:#5fb4e5}
 .celebrate>i{position:absolute;left:50%;top:50%;width:10px;height:10px;border-radius:2px;background:var(--c);animation:burst 1.3s ease-out both}
 @keyframes burst{from{transform:rotate(var(--a)) translateX(0) scale(1);opacity:1}to{transform:rotate(var(--a)) translateX(var(--d)) scale(.3);opacity:0}}
 @keyframes celIn{0%{transform:scale(.6);opacity:0}12%{transform:scale(1.06);opacity:1}20%,80%{transform:scale(1);opacity:1}100%{transform:scale(.96);opacity:0}}
+
+/* ===================== 2026-12-05 介面修整 ===================== */
+.tribute-wrap{margin-top:var(--space-4)}
+.disclaimer{font-size:14px;line-height:1.7;color:var(--muted);margin:0 0 10px;padding:12px 14px;border:1px solid #2b3e57;border-radius:14px;background:rgba(16,28,46,.6)}
+.disclaimer b{color:var(--deep)}
+details.about>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font:600 15px var(--font-display);color:var(--deep);list-style:none}
+details.about>summary::-webkit-details-marker{display:none}
+details.about>summary::before{content:"＋";display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;border:1px solid #3a5272;font-size:14px}
+details.about[open]>summary::before{content:"－"}
+details.about>summary:focus-visible{outline:2px solid var(--skyblue);outline-offset:3px;border-radius:8px}
+details.about .tribute{margin-top:6px}
+.seg.samples{display:flex;flex-wrap:wrap;gap:8px;border:0;overflow:visible;background:transparent}
+.seg.samples button{border:1px solid #3a5272 !important;border-radius:14px !important}
+@media (max-width:999px){
+  /* 區塊標題下的分類籤（識別／資訊…）對使用者沒有意義，手機版收起 */
+  .sec-head>div:has(>.cat){display:none}
+  .sec-head h2{font-size:26px;line-height:1.3;text-wrap:balance}
+  /* 內容捲到導覽列後面時淡出，不再和導覽列的字疊在一起 */
+  body.has-dash::after{content:"";position:fixed;left:0;right:0;bottom:0;height:96px;pointer-events:none;z-index:1900;
+    background:linear-gradient(to bottom,rgba(8,15,30,0),rgba(8,15,30,.94) 58%)}
+  body.has-dash .bnav{background:rgba(22,38,61,.94)}
+  .msgs{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 22px);mask-image:linear-gradient(to bottom,transparent 0,#000 22px)}
+  .dash{padding-bottom:124px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms !important;transition-duration:.01ms !important;scroll-behavior:auto !important}}
+@media (max-width:999px){
+  /* 標題只在標點處換行，避免「補給站：你／可以用的政策」這種斷法 */
+  .sec-head h2{word-break:keep-all;overflow-wrap:anywhere;text-wrap:wrap}
+  /* 「安心線30%」的標籤留出自己的空間，不壓到第一列文字 */
+  .safemark span{display:none}
+  .bars::after{content:"虛線＝安心線30%";font-size:13px;font-weight:700;color:var(--muted)}
+}
