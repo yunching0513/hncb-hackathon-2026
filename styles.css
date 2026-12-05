@@ -794,3 +794,28 @@ details.about .tribute{margin-top:6px}
   .safemark span{display:none}
   .bars::after{content:"虛線＝安心線30%";font-size:13px;font-weight:700;color:var(--muted)}
 }
+
+/* ===================== 2026-12-05 領航員放大：角色是整個App的重點 =====================
+   角色圖檔四周約有兩成透明留白（給動畫用），所以用「放大圖檔＋負邊距」讓看得到的角色變大，版面不跟著撐開。 */
+.chat-head img{width:140px;height:140px;margin:-18px -16px -28px -18px}
+.msg .av{width:108px;height:108px;margin:-18px -16px -20px -18px}
+.intro-card img{width:260px;height:260px;margin:-36px -30px -44px}
+.guide{gap:14px;padding:10px 16px 10px 10px;overflow:visible}
+.guide img{width:190px;height:190px;margin:-30px -24px -36px -26px}
+.verdict-buddy{width:240px;height:240px;margin:-40px -30px -46px -20px}
+.buddy-pick button img{width:calc(100% + 44px);max-width:none;height:auto;aspect-ratio:1;margin:-18px -22px -20px}
+.buddy-pick button{overflow:hidden}
+.cel-card img{width:230px;height:230px;margin:-34px 0 -40px}
+@media (max-width:999px){
+  .bnav button img{width:60px;height:60px;margin:-15px -10px -15px}
+}
+@media (max-width:640px){
+  .chat-head img{width:124px;height:124px;margin:-22px -14px -26px -16px}
+  .msg .av{width:92px;height:92px;margin:-15px -14px -18px -16px}
+  .msg{gap:8px}
+  .intro-card img{width:240px;height:240px;margin:-34px auto -42px}
+  .guide img{width:156px;height:156px;margin:-24px -20px -30px -22px}
+  .verdict-buddy{width:196px;height:196px;margin:-32px -26px -38px -16px}
+  .buddy-pick{gap:6px}
+  .buddy-pick button{padding:6px 4px}
+}

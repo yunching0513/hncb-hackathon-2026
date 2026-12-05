@@ -90,7 +90,7 @@ function routeSVG(p, g, card) {
   });
   // 探索家
   const [hx, hy] = P[here];
-  s += `<g><image href="${BUDDIES[buddy][2]}-happy.png" x="${hx - 34}" y="${hy - 108}" width="68" height="68"><animateTransform attributeName="transform" type="translate" values="0 0;0 -5;0 0" dur="2.6s" repeatCount="indefinite"/></image>
+  s += `<g><image href="${BUDDIES[buddy][2]}-happy.png" x="${hx - 66}" y="${hy - 168}" width="132" height="132"><animateTransform attributeName="transform" type="translate" values="0 0;0 -5;0 0" dur="2.6s" repeatCount="indefinite"/></image>
     <rect x="${hx + 30}" y="${hy - 92}" width="84" height="26" rx="13" fill="#ffdd00"/><text x="${hx + 72}" y="${hy - 74}" fill="#0d1726" font-size="13" font-weight="800" text-anchor="middle">你在這裡</text></g>`;
   s += "</svg>";
   const list = `<ol class="route-v">${names.map((n, i) => `<li class="${done[i] ? "ok" : ""} ${i === cur ? "here" : ""}"><span class="sq"></span><div><b>${String(i + 1).padStart(2, "0")}　${n}</b>${i === cur ? `<span class="here-tag">你在這裡</span>` : ""}<div class="muted">${done[i] ? "已完成" : subs[i]}・${vals[i]}</div></div></li>`).join("")}</ol>`;
